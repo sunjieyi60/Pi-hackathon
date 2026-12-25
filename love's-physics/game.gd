@@ -38,42 +38,14 @@ const PINK := Color("ff648a")
 ## 最大钩锁距离（像素）、摆荡输入加速度（像素/秒²）
 @export var hook_range := 530.0
 @export var swing_accel := 1250.0
-## 支点收放绳速度（像素/秒）和最短绳长（像素）
-@export_range(40,800,10) var reel_speed := 240.0
-@export_range(108,300,1) var min_rope := 112.0
-# Extra tuning values used by the player, editor and network.
-var head_buffer := 0.12
-var head_grace := 0.10
-var loaded_ratio := 0.3333333333333333
-var air_control := 1550.0
-var air_drag := 180.0
-var land_brake := 2400.0
-var lock_min_energy := 0.25
-var hold_width := 58.0
-var hold_height := 154.0
-var link_seconds := 0.4
-var swing_limit := 1900.0
-var fade_seconds := 0.55
-var hint_rate := 3.5
-var stride_rate := 16.0
-var idle_rate := 3.4
-var idle_amplitude := 2.4
-var pose_speed := 340.0
-var editor_snap := 20
-var editor_grid := 40
-var editor_zoom := 1.2
-var editor_history := 100
-var lan_port := 24567
-var connect_timeout := 10.0
-var ready_timeout := 8.0
-var input_timeout := 0.2
+@export_range(60,450) var rope_stiffness := 210.0
+@export_range(2,40) var rope_damping := 17.0
 const SPRING_HALF_WIDTH := 36.0
 var spring_timers: Array[float] = []
 
 # 地形依次是左、右、顶面、可选厚度。弹簧依次是中心、表面、玩家编号。
 const LEVELS := [
-	{"land":[[0,790,700],[790,1130,585],[1130,1920,700],
-		[370,595,360,280],[1325,1550,360,280]],
+	{"land":[[0,790,700],[790,1130,585],[1130,1920,700]],
 	"spawn":[Vector2(160,700),Vector2(1760,700)]},
 	{"land":[[0,1060,810],[1060,1920,590]],
 	"spawn":[Vector2(610,810),Vector2(310,810)],
@@ -87,16 +59,18 @@ const LEVELS := [
 	"spawn":[Vector2(425,850),Vector2(785,850)],
 	"goals":[Vector2(1470,450),Vector2(785,850)]},
 	{"land":[[0,255,595],[385,840,435,38],[255,1920,755]],
-	"spawn":[Vector2(1220,755),Vector2(770,435)],"goal":Vector2(1630,755)},
+	"spawn":[Vector2(770,435),Vector2(1220,755)],"goal":Vector2(1630,755)},
 	{"land":[[0,680,650],[888,1032,340,30],[1300,1920,650]],
 	"spawn":[Vector2(960,340),Vector2(500,650)],
-	"goals":[Vector2(960,340),Vector2(1610,650)]}
+	"goals":[Vector2(1445,650),Vector2(1740,650)]},
+	{"land":[[0,600,700],[1260,1920,700]],"spawn":[Vector2(150,700),Vector2(340,700)],"goal":Vector2(1670,700)},
+	{"land":[[0,580,700],[795,1400,700],[1590,1920,700]],"spawn":[Vector2(100,700),Vector2(485,700)],"goal":Vector2(1750,700)},
+	{"land":[[0,1060,850],[1060,1920,450]],"spawn":[Vector2(425,850),Vector2(785,850)],"goal":Vector2(1640,450)},
+	{"land":[[0,480,700],[920,1160,700],[1570,1920,700]],"spawn":[Vector2(120,700),Vector2(300,700)],"goal":Vector2(1730,700)},
+	{"land":[[0,600,700],[1260,1920,700]],"spawn":[Vector2(140,700),Vector2(385,700)],"goal":Vector2(1690,700)}
 ]
 const Interface = preload("res://interface.gd")
-enum Mode { TITLE, SELECT, PLAY, PAUSE, FADE, LOBBY, CHOICE, CARD, EDITOR }
-const Maps = preload('res://map_format.gd')
-var editor := preload('res://map_editor.gd').new()
-var custom := {}
+enum Mode { TITLE, SELECT, PLAY, PAUSE, FADE, LOBBY, CHOICE, CARD }
 var album := preload("res://album.gd").new()
 var lan := preload("res://lan.gd").new()
 var mode := Mode.TITLE
@@ -106,6 +80,10 @@ var world: Node2D
 var world_width := 0.0
 var actors: Array = []
 var art := Art.new()
+var overlay := Art.new()
+var story := preload("res://story.gd").new()
+var journey := preload("res://journey.gd").new()
+var tab_held := false
 var camera := Camera2D.new()
 var ui := Interface.new()
 var intro := 0.0
@@ -119,16 +97,24 @@ var brace: Vector2
 var holder := -1
 var swinger := -1
 var rope_length := 0.0
-var original_rope := 0.0
 var linked_time := 0.0
+func reveal_duration() -> float:
+	return 7.05 if level==12 else 2.1
+
+var swung := false
+var bridge: StaticBody2D
 var goal_ready := false
 
 func _ready():
-	preload("res://tuning.gd").load_settings(self)
 	add_child(camera)
 	add_child(art)
+	add_child(journey)
+	overlay.foreground = true
+	overlay.z_index = 4
+	add_child(overlay)
+	story.z_index = 5
+	add_child(story)
 	add_child(ui)
-	ui.add_child(editor)
 	lan.name = "Lan"
 	add_child(lan)
 	album.name = "Album"
@@ -137,18 +123,23 @@ func _ready():
 
 func title():
 	lan.close()
-	editor.hide()
 	album.completed.clear()
 	mode = Mode.TITLE
+	story.hide()
 	if world:
 		world.free()
 		world = null
 	actors.clear()
 	art.hide()
-	if album.cards.has_section("runs") and not album.cards.get_section_keys("runs").is_empty():
-		ui.menu(["开始","局域网双人","我们的收藏","地图编辑器","退出"],[select_level,lobby,album.browse,editor.enter,get_tree().quit])
+	overlay.hide()
+	journey.hide()
+	if album.cards.has_section("runs") or album.cards.has_section("quality_cards"):
+		ui.menu(["开始","局域网双人","我们的收藏","退出"],[select_level,lobby,album.browse,get_tree().quit])
 	else:
-		ui.menu(["开始","局域网双人","地图编辑器","退出"],[select_level,lobby,editor.enter,get_tree().quit])
+		ui.menu(["开始","局域网双人","退出"],[select_level,lobby,get_tree().quit])
+
+	ui.note("等你回港",97,56)
+	ui.note("灯塔熄了。雾里，还有一条船没回来。",193,29)
 
 func lobby(message := ""):
 	lan.close()
@@ -166,24 +157,50 @@ func lost_connection(message: String):
 
 func select_level():
 	mode = Mode.SELECT
+	story.last = 0
+	album.new_run()
 	var names := []
 	var actions := []
 	for i in LEVELS.size():
-		names.append("%02d" % (i+1))
+		names.append("%02d　%s" % [i+1,Art.LESSONS[i] if album.unlocked(i+1) else "· · ·"])
 		actions.append(load_level.bind(i+1))
 	ui.menu(names,actions)
-	ui.add_button("自制地图",editor.browse,489)
-	ui.buttons[-1].position.x = 1270
+	for i in ui.buttons.size():
+		ui.buttons[i].position = Vector2(515+(i%2)*475,155+floori(i/2.0)*140)
+	ui.note("初遇  01 – 07　　　　同行  08 – 12",65,36)
+	ui.note("按住 H 查看操作　　Esc 暂停",1000,25)
 	if lan.is_host():
-		ui.note("已连接 · 你是小粉　请选择关卡",2,28)
+		ui.note("小粉　·　WASD 移动与跳蹲　Q 奉献　E 钩锁　F 固定",2,28)
+
+func controls() -> Array:
+	var rows := ["A D  移动    W  跳    S  蹲下 / 伸手","← →  移动    ↑  跳    ↓  蹲下 / 伸手"]
+	if level>=4:
+		rows[0] += "    F  固定"
+		rows[1] += "    /  固定"
+	if level>=5:
+		rows[0] += "    Q  冲击"
+		rows[1] += "    ,  冲击"
+	if level>=7:
+		rows[0] += "    E  挂绳 / 松绳"
+		rows[1] += "    .  挂绳 / 松绳"
+	if level in [11,12]:
+		for i in 2: rows[i] += "    Tab  视角"
+	if lan.active(): return [rows[0]]
+	return ["小粉    "+rows[0],"小蓝    "+rows[1]]
+
+func draw_controls(layer: Node2D):
+	var rows := controls()
+	var top := camera.position-Vector2(0,460)
+	layer.draw_rect(Rect2(top-Vector2(810,0),Vector2(1620,rows.size()*49+28)),Color(0.13,0.15,0.21,0.92))
+	for i in rows.size():
+		layer.draw_string(ui.font,top+Vector2(-800,48+i*49),rows[i],HORIZONTAL_ALIGNMENT_CENTER,1600,29,Color.WHITE)
 
 func pause_game():
 	mode = Mode.PAUSE
 	ui.menu(["继续","回到标题" if not lan.active() else "离开房间"],[request_resume,title],true)
-	if level==0 and editor.testing:
-		ui.menu(["继续","返回编辑器"],[request_resume,editor.enter],true)
-	elif level==0 and not lan.active():
-		ui.menu(["继续","自制地图","回到标题"],[request_resume,editor.browse,title],true)
+	ui.note("游戏中按住 H 查看操作",695,26)
+	var rows := controls()
+	for i in rows.size(): ui.note(rows[i],766+i*58,30)
 	if lan.active() and lan.partner>0:
 		var link = lan.peer.get_peer(lan.partner)
 		if link:
@@ -202,32 +219,32 @@ func resume():
 	mode = Mode.PLAY
 	lan.sync_pause(false)
 
-func start_custom(items: Array,extent := Maps.DEFAULT_SIZE):
-	custom = Maps.build(items,extent)
-	load_level(0)
-
 func load_level(n: int):
 	if world:
 		world.free()
 	level = n
-	data = custom if n==0 else LEVELS[n-1]
+	data = LEVELS[n-1]
 	mode = Mode.PLAY
 	helper = -1
 	holder = -1
 	swinger = -1
-	reset_rope()
 	linked_time = 0
-	goal_ready = level!=6
+	swung = false
+	goal_ready = level not in [6,7,10,11,12]
+	album.new_attempt()
 	intro = 0
 	fade = 0
 	ui.begin()
 	spring_timers.resize(data.get("springs",[]).size())
 	spring_timers.fill(0.0)
-	art.reset()
+	story.reset(n)
+	story.show()
 	art.show()
+	overlay.show()
+	journey.show()
 	world = Node2D.new()
 	add_child(world)
-	world_width = data.extent.x if level==0 else 0
+	world_width = 0
 	for p in data.land:
 		world_width = maxf(world_width,p[1])
 		var floor_body := StaticBody2D.new()
@@ -242,29 +259,30 @@ func load_level(n: int):
 		world.add_child(floor_body)
 	actors = [Player.new("blue",BLUE,data.spawn[0]),Player.new("pink",PINK,data.spawn[1])]
 	for a in actors:
-		a.tuning = self
 		a.energy = seconds
+		a.z_index = 2
 		world.add_child(a)
+	journey.reset()
 	follow()
 	lan.start_round(n)
 
+func open_bridge():
+	if goal_ready: return
+	goal_ready = true
+	bridge = StaticBody2D.new()
+	var surface := CollisionShape2D.new()
+	surface.shape = RectangleShape2D.new()
+	surface.shape.size = Vector2(268,26)
+	bridge.position = Vector2(1166,468)
+	bridge.add_child(surface)
+	world.add_child(bridge)
+	art.queue_redraw()
+	overlay.queue_redraw()
+	story.queue_redraw()
+
 func follow():
-	if level==0:
-		var a: Vector2 = actors[0].position
-		var b: Vector2 = actors[1].position
-		var span := (a-b).abs()+Vector2(240,320)
-		var factor := maxf(1.0,maxf(span.x/1920.0,span.y/1080.0))
-		var half := Vector2(960,540)*factor
-		var center := (a+b)*0.5-Vector2(0,50)
-		for axis in 2:
-			var edge: float = data.extent[axis]
-			center[axis] = edge*0.5 if edge<=half[axis]*2 else clampf(center[axis],half[axis],edge-half[axis])
-		camera.zoom = Vector2.ONE/factor
-		center.y = minf(center.y,minf(a.y,b.y)+half.y-135)
-		camera.position = center.round()
-		camera.force_update_scroll()
-		art.queue_redraw()
-		return
+	for i in 2:
+		actors[i].look_at_partner(actors[1-i],level,get_physics_process_delta_time())
 	var left := minf(actors[0].position.x,actors[1].position.x)
 	var right := maxf(actors[0].position.x,actors[1].position.x)
 	var half_width := maxf(960, (right-left)*0.5 + 110)
@@ -275,13 +293,17 @@ func follow():
 	camera.position = Vector2(round(center),540)
 	camera.force_update_scroll()
 	art.queue_redraw()
+	overlay.queue_redraw()
+	story.queue_redraw()
 
 func at_goal(i: int) -> bool:
 	var delta: Vector2 = actors[i].position - (data.goals[i] if data.has("goals") else data.goal)
 	return absf(delta.x) <= 110 and absf(delta.y) < 1
 
 func transition(target: int):
-	if level!=0 and target==level+1 and not album.completed.has(level):
+	if target==level+1:
+		album.collect()
+	if target==level+1 and not album.completed.has(level):
 		album.completed.append(level)
 	mode = Mode.FADE
 	destination = target
@@ -289,9 +311,11 @@ func transition(target: int):
 
 func _physics_process(dt):
 	lan.tick(dt)
-	if mode==Mode.EDITOR:
-		if Input.is_action_just_pressed("pause_game"): editor.cancel()
-		return
+	var tab := Input.is_key_pressed(KEY_TAB)
+	if tab and not tab_held and mode==Mode.PLAY and level in [11,12]:
+		if lan.is_guest(): lan.request_view.rpc_id(1,lan.epoch,journey.revision)
+		else: journey.change_view(journey.revision)
+	tab_held = tab
 	if mode==Mode.CHOICE:
 		album.tick()
 		return
@@ -311,14 +335,13 @@ func _physics_process(dt):
 		return
 	if mode == Mode.FADE:
 		fade += dt
-		ui.veil.color.a = smoothstep(0.05,fade_seconds,fade)
-		if fade >= fade_seconds:
-			if level==0 and destination==1:
-				if editor.testing: editor.enter("试玩成功　·　已返回编辑器")
-				else:
-					lan.return_to_maps()
-					editor.browse()
-			elif destination > LEVELS.size():
+		var delay := reveal_duration() + 2.4 if destination>level else 0.0
+		art.queue_redraw()
+		overlay.queue_redraw()
+		story.queue_redraw()
+		ui.veil.color.a = smoothstep(delay+0.05,delay+0.55,fade)
+		if fade >= delay+0.55:
+			if destination > LEVELS.size():
 				album.finish()
 				ui.panel.modulate.a = 0
 				ui.panel.create_tween().tween_property(ui.panel,"modulate:a",1.0,0.45)
@@ -327,19 +350,23 @@ func _physics_process(dt):
 		return
 	if mode != Mode.PLAY:
 		return
-	for n in range(1,LEVELS.size()+1):
-		if level!=0 and Input.is_action_just_pressed("level_" + str(n)):
+	for n in range(1,8):
+		if Input.is_action_just_pressed("level_" + str(n)):
 			load_level(n)
 			return
 	if Input.is_action_just_pressed("restart"):
 		load_level(level)
 		return
-	actors[0].keys = lan.take_input() if lan.is_host() else Player.read_keys("blue")
-	actors[1].keys = Player.read_network_keys() if lan.is_host() else Player.read_keys("pink")
+	actors[0].keys = lan.take_input() if lan.is_host() else Player.read_keys(lan.layout(0))
+	actors[1].keys = Player.read_keys(lan.layout(1))
+	for a in actors:
+		if level<4: a.keys &= ~Player.LOCK
+		if level<5: a.keys &= ~Player.WAVE
+		if level<7: a.keys &= ~Player.HOOK
 	intro += dt
 	for j in spring_timers.size():
 		spring_timers[j] = maxf(0.0,spring_timers[j]-dt)
-	ui.veil.color.a = 1-smoothstep(0,fade_seconds,intro)
+	ui.veil.color.a = 1-smoothstep(0,0.55,intro)
 	for a in actors:
 		a.update_lock(dt,seconds,refill_seconds,helper<0)
 		a.wave_timer = maxf(0,a.wave_timer-dt)
@@ -347,7 +374,7 @@ func _physics_process(dt):
 	if helper >= 0:
 		lift(dt)
 	else:
-		update_links(dt)
+		update_links()
 		for i in 2:
 			if actors[i].using(Player.WAVE):
 				send_wave(i)
@@ -362,37 +389,34 @@ func _physics_process(dt):
 			else:
 				a.walk(dt,actors[1-i],speed,crouch_speed,gravity,jump,terminal)
 			a.position.x = clampf(a.position.x,32,world_width-32)
-			if a.position.y > (data.extent.y+85 if level==0 else 1165):
+			if a.position.y > 1165:
 				transition(level)
 				return
-			if not spring_timers.is_empty():
+			if level==4:
 				spring(i)
 		if holder<0 and swinger<0:
 			try_reach()
 		if helper<0:
 			hold_hands()
-	if level==0:
-		for i in 2:
-			var a = actors[i]
-			var body := Rect2(a.position-Vector2(Player.HALF,a.height),Vector2(2*Player.HALF,a.height))
-			for spike in data.spikes:
-				if Maps.hit(spike,i,body):
-					transition(0)
-					return
-	art.update_hint(dt)
+	if level>=8: journey.tick(dt)
+	album.track(dt)
+	story.advance(dt)
 	for a in actors:
 		a.animate(dt)
 	if level == 1:
 		var d: Vector2 = (actors[0].position - actors[1].position).abs()
 		if d.x <= Player.HALF*2+0.5 and d.y <= 84.5:
 			transition(2)
-	elif not goal_ready:
+	elif level==7 and not goal_ready:
+		if swung and actors[1].is_on_floor() and actors[1].position.x>=1300:
+			open_bridge()
+	elif not goal_ready and level==6:
 		if holder>=0 and actors[1-holder].remaining>0 and actors[holder].position.y<550:
 			linked_time += dt
-			goal_ready = linked_time>=link_seconds-0.00001
+			goal_ready = linked_time>=0.4-0.00001
 		else:
 			linked_time = 0
-	elif at_goal(0) and at_goal(1):
+	elif goal_ready and at_goal(0) and at_goal(1):
 		transition(level+1)
 	follow()
 
@@ -442,14 +466,11 @@ func lift(dt):
 	high.arm = high.arm.lerp(grip,smoothstep(0,0.12,t))
 	low.arm = high.position+high.arm-low.position
 	if t >= 1:
+		album.count_event("pull")
 		low.position = landing
 		high.arm = Vector2.ZERO
 		low.arm = Vector2.ZERO
 		helper = -1
-
-# Saved maps keep stable preset IDs even when a designer retunes launch speeds.
-func spring_speed(preset: int) -> float:
-	return [center_launch,left_launch,right_launch][Maps.POWERS.find(preset)]
 
 func spring(i: int):
 	var a = actors[i]
@@ -457,12 +478,13 @@ func spring(i: int):
 		return
 	for j in data.springs.size():
 		var pad = data.springs[j]
-		if (pad[2]!=-1 and i!=pad[2]) or spring_timers[j]>0.00001:
+		if i!=pad[2] or spring_timers[j]>0.00001:
 			continue
 		if absf(a.position.x-pad[0])<=SPRING_HALF_WIDTH and absf(a.position.y-pad[1])<1:
 			spring_timers[j] = spring_cooldown
 			a.set_crouch(false)
-			a.velocity.y = -spring_speed(pad[3]) if pad.size()>3 else -[center_launch,left_launch,right_launch][j]
+			a.impact(1300)
+			a.velocity.y = -[center_launch,left_launch,right_launch][j]
 			a.launched = true
 			return
 
@@ -475,38 +497,37 @@ func send_wave(i: int):
 	source.wave_age = 0
 	var offset: Vector2 = target.position-source.position+Vector2(0,(source.height-target.height)/2)
 	var distance := offset.length()
-	if distance>=wave_radius or target.remaining>0:
+	var hit: bool = distance<wave_radius and distance>0 and target.remaining<=0
+	journey.emit_wave(i,hit)
+	if not hit:
 		return
 	var impulse := offset.normalized()*wave_force*(1.0-distance/wave_radius)
+	album.count_event("wave")
 	apply_impulse(target,impulse)
 	if source.remaining<=0 and recoil_ratio>0:
 		apply_impulse(source,-impulse*recoil_ratio)
 
 func apply_impulse(target,impulse: Vector2):
+	target.impact(impulse.length())
 	target.velocity += impulse
 	target.momentum = true
 	target.launched = true
 	target.clear_head_jump()
 
 func can_hook(i: int) -> bool:
-	if helper>=0 or holder>=0 or swinger>=0:
+	if level<7 or helper>=0 or holder>=0 or swinger>=0:
 		return false
 	var a = actors[i]
 	var anchor = actors[1-i]
 	return a.remaining<=0 and anchor.remaining>0 and a.position.distance_to(anchor.position)<=hook_range
-
-func reset_rope():
-	rope_length = 0
-	original_rope = 0
 
 func detach():
 	var a = actors[swinger]
 	a.momentum = not a.is_on_floor() and a.remaining<=0
 	a.clear_head_jump()
 	swinger = -1
-	reset_rope()
 
-func update_links(dt):
+func update_links():
 	for a in actors:
 		a.arm = Vector2.ZERO
 	if holder>=0:
@@ -514,20 +535,14 @@ func update_links(dt):
 		if high.remaining<=0 or not high.using(Player.DOWN):
 			holder = -1
 	if swinger>=0:
-		var anchor = actors[1-swinger]
-		var release: bool = actors[swinger].using(Player.HOOK)
-		var pull: bool = anchor.using(Player.REEL)
-		if release or anchor.remaining<=0 or actors[swinger].remaining>0:
+		if actors[swinger].using(Player.HOOK) or actors[1-swinger].remaining<=0 or actors[swinger].remaining>0:
 			detach()
-			return
-		var target := minf(min_rope,original_rope) if pull else original_rope
-		rope_length = move_toward(rope_length,target,reel_speed*dt)
 		return
 	for i in 2:
 		if actors[i].using(Player.HOOK) and can_hook(i):
 			swinger = i
+			if i==1: swung = true
 			rope_length = actors[i].position.distance_to(actors[1-i].position)
-			original_rope = rope_length
 			actors[i].clear_head_jump()
 			return
 
@@ -542,7 +557,7 @@ func hold_hands():
 		if holder<0 and not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 			continue
 		high.arm = Vector2(high.facing*12,56)
-		if holder<0 and absf(gap.x)<=hold_width and gap.y>=83 and gap.y<=hold_height and low.remaining<=0:
+		if holder<0 and absf(gap.x)<=58 and gap.y>=83 and gap.y<=154 and low.remaining<=0:
 			if swinger>=0:
 				detach()
 			holder = i
@@ -568,21 +583,22 @@ func swing(dt: float):
 	else:
 		a.velocity.x += axis*swing_accel*dt
 	a.velocity.y += gravity*dt
-	a.velocity = a.velocity.limit_length(swing_limit)
+	a.velocity = a.velocity.limit_length(1900)
 	if axis:
 		a.facing = signi(int(axis))
-	# A slack rope exerts no force. Project only the excess radial motion.
-	var predicted: Vector2 = a.position+a.velocity*dt-anchor
-	if predicted.length()>rope_length:
-		var allowed := predicted.limit_length(rope_length)
-		a.velocity = (anchor+allowed-a.position)/dt
-	a.move_and_slide()
+	# Tension only: the spring never pushes the rider away from the anchor.
 	var radial: Vector2 = a.position-anchor
-	# Do not accumulate impossible shortening when a solid blocks the pull.
-	if radial.length()>rope_length:
-		rope_length = minf(original_rope,radial.length())
-	if radial.length()>=rope_length-0.1:
-		var normal := radial.normalized()
-		a.velocity -= normal*maxf(0,a.velocity.dot(normal))
+	var normal := radial.normalized()
+	var extension := radial.length()-rope_length
+	if extension>0:
+		var outward: float = a.velocity.dot(normal)
+		var tension := maxf(0,rope_stiffness*extension+rope_damping*outward)
+		a.velocity -= normal*tension*dt
+	# A safety stop for extreme impulses, outside the normal spring travel.
+	var predicted: Vector2 = radial+a.velocity*dt
+	var limit := rope_length*1.30
+	if predicted.length()>limit:
+		a.velocity = (predicted.limit_length(limit)-radial)/dt
+	a.move_and_slide()
 	if a.is_on_floor() and not grounded:
 		detach()

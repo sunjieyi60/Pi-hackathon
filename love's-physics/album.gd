@@ -1,6 +1,5 @@
 extends Node
 # This node owns only the end-of-run choices. Gameplay remains on the host.
-const HINT_INDEX := [0,1,2,3,6,7,8]
 var completed := PackedInt32Array()
 var picks := [-1,-1]
 var confirmed := [false,false]
@@ -28,13 +27,16 @@ func finish():
 func open_choices(epoch: int,levels: PackedInt32Array):
 	if not lan.is_guest() or epoch!=lan.epoch or levels.is_empty(): return
 	for n in levels:
-		if n<1 or n>HINT_INDEX.size(): return
+		if n<1 or n>game.Art.LESSONS.size(): return
 	completed = levels
 	show_choices()
 
 func show_choices():
 	game.mode = game.Mode.CHOICE
 	game.art.hide()
+	game.overlay.hide()
+	game.story.hide()
+	game.journey.hide()
 	game.world.hide()
 	lan.reset_controls()
 	picks = [-1,-1]
@@ -44,15 +46,17 @@ func show_choices():
 	render()
 
 func caption(n: int) -> String:
-	return "%02d　%s" % [n, game.Art.HINTS[HINT_INDEX[n-1]][0]]
+	return "%02d　%s" % [n, game.Art.LESSONS[n-1]]
 
 func render():
 	ui.menu(["跳过"],[leave])
 	ui.buttons[0].position.y = 815
-	ui.note("丘比特　·　一路走来，你最喜欢哪一关？",155,46)
-	ui.note("左右翻看，向下确认。揭晓前再按一次向下可以改选。",260,30)
+	ui.note(summary(totals),683,30)
+	ui.note("红帆回港了。",90,33)
+	ui.note("你最想留下哪一幕？",169,46)
+	ui.note("A / D 翻看，S 确认。揭晓前再按 S 可以改选。" if lan.active() else "左右翻看，向下确认。揭晓前再按一次向下可以改选。",260,30)
 	for i in 2:
-		var text := "小蓝　←  →  ↓" if i==0 else "小粉　A  D  S"
+		var text: String = ("小蓝　" if i==0 else "小粉　")+lan.key_label(i,"←  →  ↓" if i==0 else "A  D  S")
 		if lan.active() and i==int(lan.is_host()): text += "　（你）"
 		var label = ui.note(text,425,38)
 		label.position.x = 250 if i==0 else 1030
@@ -70,14 +74,14 @@ func tick():
 		leave()
 		return
 	if not released:
-		for team in ["blue","pink"]:
+		for team in (["pink"] if lan.active() else ["blue","pink"]):
 			for key in ["_left","_right","_down"]:
 				if Input.is_action_pressed(team+key): return
 		released = true
 		return
 	for i in 2:
-		if lan.is_host() and i==0: continue
-		var team := "blue" if i==0 else "pink"
+		if lan.active() and i!=int(lan.is_host()): continue
+		var team: String = lan.layout(i)
 		for action in ["_left","_right","_down"]:
 			if Input.is_action_just_pressed(team+action):
 				var move := -1 if action=="_left" else 1 if action=="_right" else 0
@@ -156,14 +160,21 @@ func display(card: Dictionary):
 
 func browse(offset := 0):
 	game.mode = game.Mode.CARD
+	if not cards.has_section("runs"):
+		qualities(int(cards.get_section_keys("quality_cards")[0]))
+		return
 	var ids := cards.get_section_keys("runs")
 	var index := posmod(ids.size()-1-offset,ids.size())
 	display(cards.get_value("runs",ids[index]))
 	ui.note("第 %d 次同行　/　共 %d 次" % [index+1,ids.size()],205,28)
 	if ids.size()>1:
-		ui.buttons[0].position.y += 125
-		ui.buttons[1].position.y += 125
-		ui.add_button("上一张",browse.bind(offset+1),560)
+		ui.add_button("上一张",browse.bind(offset+1),566)
+		ui.buttons[2].position.x = 307
+		ui.buttons[0].position.x = 1203
+		ui.buttons[0].position.y = 566
+
+	if cards.has_section("quality_cards"):
+		ui.add_button("品质卡册",qualities.bind(int(cards.get_section_keys("quality_cards")[0])),944)
 
 func draft():
 	game.mode = game.Mode.CARD
@@ -206,3 +217,123 @@ func back_to_room(epoch: int):
 	if lan.is_guest() and epoch==lan.epoch:
 		completed.clear()
 		game.waiting("已加入 · 你是小蓝，等待小粉选关")
+
+var stats := {}
+var totals := {}
+var hugging := false
+var hug_time := 0.0
+var hug_latch := false
+var streak := 0.0
+var saved := true
+
+func blank() -> Dictionary:
+	return {"time":0.0,"hands":0.0,"hug":0,"wave":0,"pull":0,"light":0,"lever":0,"rhythm":0.0,"support":0.0,"jump":0,"swing":0.0,"shared_time":0.0,"moving":false,"meet":0.0}
+
+func new_run():
+	completed.clear()
+	totals = blank()
+
+func new_attempt():
+	if totals.is_empty(): totals = blank()
+	stats = blank()
+	hugging = false
+	hug_latch = false
+	hug_time = 0
+	streak = 0
+
+func count_event(key: String,amount=1):
+	stats[key] += amount
+	totals[key] += amount
+
+func track(dt: float):
+	count_event("time",dt)
+	if game.swung and not game.goal_ready: count_event("swing",dt)
+	if game.level==1:
+		if game.actors[0].velocity.x or game.actors[1].velocity.x: stats.moving = true
+		if stats.moving: stats.meet += dt
+	if game.holder>=0: count_event("hands",dt)
+	var a = game.actors[0]
+	var b = game.actors[1]
+	for i in 2:
+		var rider = game.actors[i]
+		if rider.supported and game.actors[1-i].remaining>0: count_event("support",dt)
+		if rider.jumped_from_head: count_event("jump")
+		rider.jumped_from_head = false
+	var dx: float = b.position.x-a.position.x
+	var close: bool = absf(dx)<=80 and absf(a.position.y-b.position.y)<2
+	if not close: hug_latch = false
+	var ready: bool = close and a.facing*dx>0 and b.facing*dx<0 and game.helper<0 and game.holder<0 and game.swinger<0
+	for i in 2:
+		var actor = game.actors[i]
+		ready = ready and actor.remaining<=0 and actor.is_on_floor() and actor.using(game.Player.DOWN) and actor.move_axis()==0 and not game.journey.at_switch(i)
+	hug_time = hug_time+dt if ready else 0.0
+	hugging = hug_time>=0.6-0.00001
+	if hugging:
+		a.arm = Vector2(dx/2,-23)
+		b.arm = Vector2(-dx/2,-23)
+		if not hug_latch:
+			count_event("hug")
+			hug_latch = true
+
+func unlocked(n: int) -> bool:
+	return cards.has_section_key("quality_cards",str(n))
+
+func summary(values: Dictionary) -> String:
+	if values.is_empty(): return ""
+	return "同行 %.1f 秒　牵手 %.1f 秒　拥抱 %d 次　奉献 %d 次" % [values.time,values.hands,values.hug,values.wave]
+
+func highlight(n: int,v: Dictionary) -> String:
+	if not saved: return "未能写入磁盘，本次记录暂存于内存"
+	if v.is_empty(): return ""
+	match n:
+		1: return "走了 %.1f 秒，我们碰面了" % v.get("meet",v.time)
+		2:
+			if v.jump: return "借着你的肩膀，跳了 %d 次" % v.jump
+		3:
+			if v.pull: return "成功拉起彼此 %d 次" % v.pull
+		4:
+			if v.support>0: return "有 %.1f 秒，你是我的落脚点" % v.support
+		5:
+			if v.wave: return "把力量送给对方 %d 次" % v.wave
+		6: return "在半空牵了 %.1f 秒的手" % v.hands
+		7:
+			if v.get("swing",0)>0: return "从挂绳到落地，过了 %.1f 秒" % v.swing
+		8: return "桥上最合拍的 %.1f 秒" % v.rhythm
+		9:
+			if v.get("shared_time",0)>0: return "共用一束光，走了 %.1f 秒" % v.shared_time
+		10:
+			if v.light: return "有 %d 次，光从你身上飞向我" % v.light
+		11: return "从两个视角，打开了 %d 个机关" % v.lever
+		12: return "同行 %.1f 秒，再一次站到了一起" % v.time
+	return "一起走了 %.1f 秒" % v.time
+
+func collect():
+	store_quality(game.level,stats)
+	if lan.is_host(): receive_quality.rpc_id(lan.partner,lan.epoch,game.level,stats,totals)
+
+@rpc("authority","call_remote","reliable")
+func receive_quality(epoch: int,n: int,result: Dictionary,run: Dictionary):
+	if not lan.is_guest() or epoch!=lan.epoch or game.level!=n: return
+	stats = result
+	totals = run
+	store_quality(n,stats)
+
+func store_quality(n: int,result: Dictionary):
+	var times: int = cards.get_value("quality_cards",str(n),{}).get("times",0)
+	cards.set_value("quality_cards",str(n),{"times":times+1,"stats":result.duplicate()})
+	saved = path.is_empty() or cards.save(path)==OK
+
+func qualities(n := 1):
+	game.mode = game.Mode.CARD
+	ui.menu(["上一张","下一张","返回标题"],[qualities.bind(posmod(n-2,12)+1),qualities.bind(n%12+1),game.title])
+	for i in 3:
+		ui.buttons[i].position = Vector2(305+i*455,790)
+	ui.note("品质卡册   /   %02d    ·    12" % n,115,32)
+	if not unlocked(n):
+		ui.note("这段路，等你们一起走。",430,44)
+		return
+	var item = cards.get_value("quality_cards",str(n))
+	ui.note(caption(n),250,58)
+	ui.note(highlight(n,item.stats),414,34)
+	ui.note(summary(item.stats),552,28)
+	ui.note("最近一次通关　·　共同行走过 %d 次" % item.times,620,26)

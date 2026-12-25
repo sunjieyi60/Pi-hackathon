@@ -1,8 +1,8 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 3
-const Maps = preload('res://map_format.gd')
+const PORT := 24567
+const VERSION := 5
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
 var peer: ENetMultiplayerPeer
@@ -17,7 +17,6 @@ var frame := 0
 var last_frame := -1
 var last_input := -1
 var pending: Array = []
-var samples: Array = []
 var smooth_steps := 0
 var pause_request := -1
 var restart := false
@@ -34,6 +33,14 @@ func _ready():
 func active() -> bool:
 	return role!=Role.OFFLINE
 
+# Role determines who receives input. Layout only selects the physical keys.
+func layout(i: int) -> String:
+	return "blue" if i==0 and not active() else "pink"
+
+func key_label(i: int,keys: String) -> String:
+	if i!=0 or not active(): return keys
+	return keys.replace("←","A").replace("→","D").replace("↑","W").replace("↓","S").replace("/","F").replace(",","Q").replace(".","E")
+
 func is_guest() -> bool:
 	return role==Role.GUEST
 
@@ -49,7 +56,6 @@ func reset_controls():
 	last_input = -1
 	last_frame = -1
 	pending.clear()
-	samples.clear()
 	smooth_steps = 0
 
 func close():
@@ -68,8 +74,8 @@ func close():
 func host():
 	if active(): return
 	peer = ENetMultiplayerPeer.new()
-	if peer.create_server(game.lan_port,1)!=OK:
-		game.lobby("无法创建房间，请检查 UDP "+str(game.lan_port)+" 端口是否已占用")
+	if peer.create_server(PORT,1)!=OK:
+		game.lobby("无法创建房间，请检查 UDP 24567 端口是否已占用")
 		return
 	role = Role.HOST
 	multiplayer.multiplayer_peer = peer
@@ -86,18 +92,18 @@ func join(ip: String):
 		game.lobby("请输入房主的 IPv4 地址")
 		return
 	peer = ENetMultiplayerPeer.new()
-	if peer.create_client(ip,game.lan_port)!=OK:
+	if peer.create_client(ip,PORT)!=OK:
 		game.lobby("无法连接，请检查地址和网络")
 		return
 	role = Role.GUEST
-	timeout = game.connect_timeout
+	timeout = 10
 	multiplayer.multiplayer_peer = peer
 	game.waiting("正在连接 "+ip)
 
 func on_peer(id: int):
 	if is_host():
 		partner = id
-		timeout = game.ready_timeout
+		timeout = 8
 	elif is_guest() and id==1:
 		partner = 1
 		hello.rpc_id(1,VERSION)
@@ -128,40 +134,22 @@ func hello(version: int):
 func welcome():
 	if is_guest():
 		timeout = 0
-		game.waiting("已加入 · 你是小蓝，等待小粉选关\n方向键或 WASD 移动　F 或 / 固化　Q 或 , 奉献　E 或 . 钩锁")
+		game.waiting("已加入 · 你是小蓝，等待小粉选关\nA D 移动　W 跳　S 伸手　Q 奉献　E 钩锁　F 固定")
 
 func start_round(n: int):
 	if not is_host() or partner<=1: return
 	epoch += 1
 	reset_controls()
 	loading = true
-	timeout = game.ready_timeout
-	begin.rpc_id(partner,epoch,n,Maps.encode(game.custom.items,game.custom.extent) if n==0 else "")
-
-func return_to_maps():
-	if is_host() and partner>1:
-		wait_for_map.rpc_id(partner,epoch)
+	timeout = 8
+	begin.rpc_id(partner,epoch,n)
 
 @rpc("authority","call_remote","reliable")
-func wait_for_map(number: int):
-	if is_guest() and epoch==number:
-		reset_controls()
-		game.world.hide()
-		game.art.hide()
-		game.waiting("等待小粉再次选关")
-
-@rpc("authority","call_remote","reliable")
-func begin(number: int,n: int,source: String):
-	if not is_guest() or number<=epoch or n<0 or n>game.LEVELS.size(): return
+func begin(number: int,n: int):
+	if not is_guest() or number<=epoch or n<1 or n>game.LEVELS.size(): return
 	epoch = number
 	reset_controls()
-	if n==0:
-		var doc := Maps.decode(source)
-		if doc.has("error") or Maps.check(doc.items)!="":
-			game.lost_connection.call_deferred("收到的地图校验失败")
-			return
-		game.start_custom(doc.items,doc.extent)
-	else: game.load_level(n)
+	game.load_level(n)
 	ready_for_play.rpc_id(1,epoch)
 
 @rpc("any_peer","call_remote","reliable")
@@ -176,11 +164,11 @@ func tick(dt: float):
 	if timeout>0:
 		timeout -= dt
 		if timeout<=0:
-			game.lost_connection("连接超时，请检查地址、网络及 UDP "+str(game.lan_port))
+			game.lost_connection("连接超时，请检查地址、网络及 UDP 24567")
 			return
 	if not is_host() or loading: return
 	silence += dt
-	if silence>game.input_timeout: held = 0
+	if silence>0.2: held = 0
 	if restart and game.mode==game.Mode.PLAY:
 		game.load_level(game.level)
 		return
@@ -197,18 +185,13 @@ func guest_controls():
 	if game.mode==game.Mode.PLAY:
 		if Input.is_action_just_pressed("restart"):
 			command.rpc_id(1,epoch,2)
-		var keys := Player.read_network_keys()
+		var keys := Player.read_keys(layout(0))
 		var next := keys & Player.HELD
 		if frame%2==0 or next!=held:
 			held = next
 			direction.rpc_id(1,epoch,frame,held)
 		if keys & Player.EDGES:
 			press.rpc_id(1,epoch,frame,keys)
-	# Pace incoming pairs on the physics clock. A packet arriving one tick
-	# early no longer replaces an interpolation that is still in progress.
-	if not samples.is_empty() and (smooth_steps==0 or samples.size()>2):
-		var sample: Array = samples.pop_front()
-		apply_sample(sample[0],sample[1],sample[2],sample[3])
 	if smooth_steps>0:
 		for i in 2:
 			game.actors[i].display_pose(pending[i],1.0/smooth_steps)
@@ -266,35 +249,36 @@ func _physics_process(_dt):
 	if not is_host() or partner<=1 or loading or frame%2!=0: return
 	if game.mode not in [game.Mode.PLAY,game.Mode.FADE,game.Mode.PAUSE]: return
 	var state := [game.helper,game.holder,game.swinger,game.rope_length,game.linked_time,
-		game.goal_ready,PackedFloat32Array(game.spring_timers),game.art.hint,game.art.alpha,game.ui.veil.color.a,
-		game.mode==game.Mode.FADE,game.original_rope]
+		game.goal_ready,game.spring_timers,game.story.beat,game.story.age,game.ui.veil.color.a,
+		game.mode==game.Mode.FADE,game.destination,game.fade,game.journey.packet(),game.album.hugging,game.story.answered,game.story.used.has("second")]
 	snapshot.rpc_id(partner,epoch,frame,state,game.actors[0].pose_packet(),game.actors[1].pose_packet())
 
 @rpc("authority","call_remote","unreliable_ordered",2)
 func snapshot(number: int,seq: int,state: Array,blue: Array,pink: Array):
 	if game.mode not in [game.Mode.PLAY,game.Mode.PAUSE,game.Mode.FADE]: return
 	if not is_guest() or epoch!=number or seq<=last_frame or game.actors.size()!=2: return
-	var steps := 1 if last_frame<0 or game.mode==game.Mode.PAUSE else 2
+	smooth_steps = 1 if last_frame<0 or game.mode==game.Mode.PAUSE else 2
 	last_frame = seq
-	if steps==1 or state[10]:
-		samples.clear()
-		apply_sample(state,blue,pink,steps)
-	else:
-		samples.append([state,blue,pink,steps])
-		if samples.size()>3: samples.pop_front()
-
-func apply_sample(state: Array,blue: Array,pink: Array,steps: int):
-	smooth_steps = steps
 	game.helper = state[0]
 	game.holder = state[1]
 	game.swinger = state[2]
 	game.rope_length = state[3]
-	game.original_rope = state[11]
 	game.linked_time = state[4]
+	if game.level==7 and state[5]: game.open_bridge()
 	game.goal_ready = state[5]
-	game.spring_timers.assign(Array(state[6]))
-	game.art.hint = state[7]
-	game.art.alpha = state[8]
+	game.journey.receive(state[13])
+	game.album.hugging = state[14]
+	game.destination = state[11]
+	game.fade = state[12]
+	game.spring_timers.assign(state[6])
+	game.story.beat = state[7]
+	game.story.age = state[8]
+	game.story.answered = state[15]
+	if state[16]: game.story.used.second = true
 	game.ui.veil.color.a = state[9]
 	if state[10]: game.mode = game.Mode.FADE
 	pending = [blue,pink]
+
+@rpc("any_peer","call_remote","reliable")
+func request_view(number: int,revision: int):
+	if accept_input(number): game.journey.change_view(revision)
