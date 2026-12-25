@@ -1,0 +1,151 @@
+extends SceneTree
+# Run in two independent Godot processes with -- host and -- guest.
+var game
+var host := false
+var timer := 0
+var failed := 0
+
+func _initialize():
+	host = OS.get_cmdline_user_args().has("host")
+	call_deferred("run")
+
+func frames(n):
+	for i in n:
+		await physics_frame
+
+func key(code,pressed):
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = pressed
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func tap(code):
+	key(code,true)
+	await frames(1)
+	key(code,false)
+	await frames(1)
+
+func expect(condition: Callable,label: String):
+	for i in 260:
+		if condition.call():
+			print("PASS ",label)
+			return
+		await physics_frame
+	print("FAIL ",label," state ",game.mode," round ",game.lan.epoch)
+	failed += 1
+	quit(1)
+	await physics_frame
+
+func run():
+	create_timer(25).timeout.connect(func(): print("FAIL timeout");quit(1))
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	await frames(5)
+	game = current_scene
+	game.album.path = ""
+	game.album.cards = ConfigFile.new()
+	game.ui.buttons[1].pressed.emit()
+	if host:
+		game.ui.buttons[0].pressed.emit()
+		await expect(func(): return game.mode==game.Mode.SELECT,"joined")
+		game.ui.buttons[4].pressed.emit()
+		await expect(func(): return game.lan.epoch==1 and not game.lan.loading,"ready")
+		await expect(func(): return game.actors[0].position.x>490,"guest motion")
+		await expect(func(): return game.actors[0].remaining>0,"remote lock")
+		await tap(KEY_F)
+		await expect(func(): return game.mode==game.Mode.PAUSE,"guest pause")
+		await frames(10)
+		game.ui.buttons[0].pressed.emit()
+		await expect(func(): return game.lan.epoch==2 and not game.lan.loading,"guest restart")
+		await expect(func(): return game.actors[0].supported,"remote head contact")
+		await tap(KEY_Q)
+		await expect(func(): return game.level==6,"cross-level")
+		await expect(func(): return not game.lan.loading,"sixth ready")
+		await frames(25)
+		for i in 10:
+			await tap(KEY_R)
+			await expect(func(): return game.lan.epoch==4+i and not game.lan.loading,"repeat restart")
+		await tap(KEY_7)
+		await expect(func(): return game.level==7 and not game.lan.loading,"final ready")
+		game.actors[1].position = game.data.goals[1]
+		await expect(func(): return game.mode==game.Mode.CHOICE,"end question")
+		await frames(8)
+		await tap(KEY_D)
+		await tap(KEY_S)
+		await expect(func(): return game.mode==game.Mode.CARD and game.album.record.blue==7 and game.album.record.pink==5,"host choices")
+		await frames(12)
+		game.ui.buttons[0].pressed.emit()
+		await expect(func(): return game.mode==game.Mode.SELECT,"rematch")
+		var custom: Array = game.editor.SAMPLE.duplicate(true)
+		custom.append({"kind":"spike","x":760,"y":840,"color":1})
+		custom.append({"kind":"spring","x":960,"y":840,"color":-1,"power":1390})
+		game.start_custom(custom,Vector2(5760,3240))
+		await expect(func(): return game.lan.epoch==16 and not game.lan.loading,"guest custom restart")
+		await frames(10)
+		game.actors[1].position = Vector2(760,840)
+		await expect(func(): return game.lan.epoch==17 and not game.lan.loading,"host spike restart")
+		await frames(10)
+		game.actors[0].position = Vector2(600,150)
+		game.actors[1].position = Vector2(600,470)
+		await expect(func(): return game.actors[0].remaining>0,"guest anchor")
+		await tap(KEY_PERIOD)
+		await expect(func(): return game.swinger==1 and game.rope_length<game.original_rope-55,"remote reel")
+		await expect(func(): return game.rope_length==game.original_rope and game.swinger==1,"remote restore")
+		await tap(KEY_E)
+		await expect(func(): return game.actors[0].remaining==0,"guest unlocked")
+		for i in 2: game.actors[i].position = game.data.goal+Vector2(40-80*i,0)
+		await expect(func(): return game.mode==game.Mode.EDITOR and game.editor.in_browser,"custom win")
+		await frames(10)
+		game.editor.cancel()
+		game.ui.buttons[0].pressed.emit()
+		await expect(func(): return game.mode==game.Mode.LOBBY and not game.lan.active(),"guest left")
+		game.title()
+		game.load_level(2)
+		await tap(KEY_UP)
+		await expect(func(): return game.actors[0].velocity.y<0,"local controls restored")
+	else:
+		game.ui.field.text = "127.0.0.1"
+		game.ui.buttons[1].pressed.emit()
+		await expect(func(): return game.level==5 and game.lan.last_frame>0,"level snapshot")
+		key(KEY_D,true)
+		await frames(14)
+		key(KEY_D,false)
+		await tap(KEY_F)
+		await expect(func(): return game.actors[0].remaining>0 and game.actors[1].remaining>0,"both locked")
+		await tap(KEY_ESCAPE)
+		await expect(func(): return game.mode==game.Mode.PAUSE,"pause")
+		await expect(func(): return game.mode==game.Mode.PLAY,"resume")
+		await tap(KEY_R)
+		await expect(func(): return game.lan.epoch==2 and game.lan.last_frame>0,"fresh epoch")
+		key(KEY_RIGHT,true)
+		await tap(KEY_UP)
+		await frames(46)
+		key(KEY_RIGHT,false)
+		await expect(func(): return game.actors[0].velocity.y < -850,"wave received")
+		key(KEY_RIGHT,true)
+		await expect(func(): return game.level==6 and game.lan.last_frame>0,"synced sixth")
+		key(KEY_RIGHT,false)
+		await expect(func(): return game.mode==game.Mode.CHOICE,"question")
+		await frames(6)
+		await tap(KEY_LEFT)
+		await tap(KEY_DOWN)
+		await expect(func(): return game.mode==game.Mode.CARD and game.album.record.blue==7 and game.album.record.pink==5,"guest choices")
+		await expect(func(): return game.level==0 and game.lan.last_frame>0 and game.world_width==5760 and game.data.extent.y==3240 and game.data.springs[0][3]==1390 and game.data.spikes[0][2]==1,"received custom geometry")
+		await tap(KEY_R)
+		await expect(func(): return game.lan.epoch==17 and game.lan.last_frame>0,"custom synced restart")
+		await expect(func(): return game.actors[0].position.y<230,"anchor setup")
+		await tap(KEY_F)
+		await expect(func(): return game.swinger==1,"host hook")
+		await expect(func(): return game.art.hook_prompt(0)=="按住 E 或 [ . ] 收绳" and game.art.hook_prompt(1)=="E 或 [ . ] 松绳","network aliases")
+		key(KEY_E,true)
+		await expect(func(): return game.rope_length<game.original_rope-70,"guest sees reel")
+		key(KEY_E,false)
+		await expect(func(): return game.swinger==-1,"host detached")
+		await tap(KEY_F)
+		await expect(func(): return game.mode==game.Mode.LOBBY and game.lan.active(),"waiting after win")
+		await expect(func(): return game.level==1 and game.lan.last_frame>0,"rejoined")
+		game.title()
+	await frames(10)
+	print("FAILURES ",failed)
+	quit(failed)
