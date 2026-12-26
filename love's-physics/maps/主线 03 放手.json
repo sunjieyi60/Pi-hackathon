@@ -1,1 +1,324 @@
-{"bg":"f9edd9","floating":0,"height":2000,"items":[{"kind":"blue_spawn","x":370,"y":1380},{"kind":"pink_spawn","x":180,"y":1380},{"color":-1,"h":620,"kind":"block","paint":"504037","w":1120,"x":0,"y":1380},{"color":-1,"h":620,"kind":"block","paint":"504037","w":950,"x":1680,"y":1380},{"kind":"checkpoint","x":2150,"y":1380},{"kind":"goal","x":6880,"y":1160},{"kind":"gem","x":2000,"y":320},{"kind":"anchor","x":1400,"y":1068},{"kind":"anchor","x":2950,"y":1068},{"kind":"anchor","x":5800,"y":1228},{"actions":[6],"dx":0,"dy":320,"kind":"lesson","radius":390,"rule":0,"text":"钩锁","who":-1,"x":1130,"y":1060},{"actions":[0,1],"dx":0,"dy":520,"kind":"lesson","radius":390,"rule":1,"text":"摆荡","who":1,"x":1400,"y":980},{"actions":[4],"dx":0,"dy":320,"kind":"lesson","radius":600,"rule":0,"text":"同伴锚点","who":1,"x":4800,"y":540},{"actions":[6],"dx":0,"dy":365,"kind":"lesson","radius":390,"rule":1,"text":"收绳","who":-1,"x":5120,"y":655},{"kind":"anchor","x":1760,"y":740},{"kind":"anchor","x":2000,"y":420},{"h":1080,"kind":"platform","rotation":270,"w":20,"x":2280,"y":0},{"h":1380,"kind":"block","paint":"504037","w":20,"x":0,"y":0},{"h":20,"kind":"block","paint":"504037","w":2260,"x":20,"y":0},{"kind":"anchor","x":3300,"y":1280},{"kind":"anchor","x":3620,"y":700},{"kind":"anchor","x":3980,"y":940},{"kind":"anchor","x":4400,"y":560},{"kind":"gem","x":5120,"y":920},{"h":80,"kind":"platform","paint":"504037","rotation":270,"w":20,"x":5060,"y":880},{"h":80,"kind":"platform","paint":"504037","rotation":90,"w":20,"x":5160,"y":880},{"h":20,"kind":"block","paint":"504037","w":540,"x":6460,"y":1160},{"h":20,"kind":"platform","paint":"504037","w":280,"x":6720,"y":1360},{"kind":"gem","x":6860,"y":1260},{"kind":"checkpoint","x":5120,"y":880},{"h":20,"kind":"platform","paint":"504037","w":240,"x":5000,"y":880}],"theme":"story3","version":9,"width":7000}
+{
+	"bg": "f9edd9",
+	"floating": 0,
+	"height": 2000,
+	"items": [
+		{
+			"kind": "blue_spawn",
+			"x": 370,
+			"y": 1380
+		},
+		{
+			"kind": "pink_spawn",
+			"x": 180,
+			"y": 1380
+		},
+		{
+			"color": -1,
+			"h": 620,
+			"kind": "block",
+			"paint": "504037",
+			"w": 1120,
+			"x": 0,
+			"y": 1380
+		},
+		{
+			"color": -1,
+			"h": 620,
+			"kind": "block",
+			"paint": "504037",
+			"w": 950,
+			"x": 1680,
+			"y": 1380
+		},
+		{
+			"kind": "checkpoint",
+			"x": 2150,
+			"y": 1380
+		},
+		{
+			"kind": "goal",
+			"x": 6880,
+			"y": 1160
+		},
+		{
+			"kind": "gem",
+			"x": 2000,
+			"y": 320
+		},
+		{
+			"kind": "anchor",
+			"x": 1400,
+			"y": 1068
+		},
+		{
+			"kind": "anchor",
+			"x": 2950,
+			"y": 1068
+		},
+		{
+			"kind": "anchor",
+			"x": 5800,
+			"y": 1228
+		},
+		{
+			"actions": [
+				6
+			],
+			"dx": 0,
+			"dy": 320,
+			"kind": "lesson",
+			"radius": 390,
+			"rule": 0,
+			"text": "钩锁",
+			"who": -1,
+			"x": 1130,
+			"y": 1060
+		},
+		{
+			"actions": [
+				0,
+				1
+			],
+			"dx": 0,
+			"dy": 520,
+			"kind": "lesson",
+			"radius": 390,
+			"rule": 1,
+			"text": "摆荡",
+			"who": 1,
+			"x": 1400,
+			"y": 980
+		},
+		{
+			"actions": [
+				4
+			],
+			"dx": 0,
+			"dy": 320,
+			"kind": "lesson",
+			"radius": 600,
+			"rule": 0,
+			"text": "同伴锚点",
+			"who": 1,
+			"x": 4800,
+			"y": 540
+		},
+		{
+			"actions": [
+				6
+			],
+			"dx": 0,
+			"dy": 365,
+			"kind": "lesson",
+			"radius": 390,
+			"rule": 1,
+			"text": "收绳",
+			"who": -1,
+			"x": 5120,
+			"y": 655
+		},
+		{
+			"kind": "anchor",
+			"x": 1760,
+			"y": 740
+		},
+		{
+			"kind": "anchor",
+			"x": 2000,
+			"y": 420
+		},
+		{
+			"h": 1080,
+			"kind": "platform",
+			"rotation": 270,
+			"w": 20,
+			"x": 2280,
+			"y": 0
+		},
+		{
+			"h": 1380,
+			"kind": "block",
+			"paint": "504037",
+			"w": 20,
+			"x": 0,
+			"y": 0
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "504037",
+			"w": 2260,
+			"x": 20,
+			"y": 0
+		},
+		{
+			"kind": "anchor",
+			"x": 3300,
+			"y": 1280
+		},
+		{
+			"kind": "anchor",
+			"x": 3620,
+			"y": 700
+		},
+		{
+			"kind": "anchor",
+			"x": 3980,
+			"y": 940
+		},
+		{
+			"kind": "anchor",
+			"x": 4400,
+			"y": 560
+		},
+		{
+			"kind": "gem",
+			"x": 5120,
+			"y": 920
+		},
+		{
+			"h": 80,
+			"kind": "platform",
+			"paint": "504037",
+			"rotation": 270,
+			"w": 20,
+			"x": 5060,
+			"y": 880
+		},
+		{
+			"h": 80,
+			"kind": "platform",
+			"paint": "504037",
+			"rotation": 90,
+			"w": 20,
+			"x": 5160,
+			"y": 880
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "504037",
+			"w": 540,
+			"x": 6460,
+			"y": 1160
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"paint": "504037",
+			"w": 280,
+			"x": 6720,
+			"y": 1360
+		},
+		{
+			"kind": "gem",
+			"x": 6860,
+			"y": 1260
+		},
+		{
+			"kind": "checkpoint",
+			"x": 5120,
+			"y": 880
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"paint": "504037",
+			"w": 240,
+			"x": 5000,
+			"y": 880
+		},
+		{
+			"kind": "chat",
+			"x": 275,
+			"y": 1380,
+			"id": "c03_start",
+			"title": "开场",
+			"trigger": "point",
+			"scope": "near",
+			"radius": 260,
+			"who": 2,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 0,
+					"text": "前面这些锚点，得挂着绳子过去吧。"
+				},
+				{
+					"speaker": 1,
+					"text": "我先试。你帮我看落点。"
+				},
+				{
+					"speaker": 0,
+					"text": "好，别一直攥着，到了地方就松。"
+				}
+			]
+		},
+		{
+			"kind": "chat",
+			"x": 1130,
+			"y": 1060,
+			"id": "c03_release",
+			"title": "落地了！",
+			"trigger": "release_land",
+			"scope": "map",
+			"radius": 300,
+			"who": -1,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 2,
+					"text": "落地了！松手那一下真有点慌。"
+				},
+				{
+					"speaker": 3,
+					"text": "我看见了，你落得挺稳。"
+				},
+				{
+					"speaker": 2,
+					"text": "刚才还想着，不松是不是更安全。"
+				},
+				{
+					"speaker": 3,
+					"text": "可你现在过来了呀。"
+				}
+			]
+		},
+		{
+			"kind": "chat",
+			"x": 2000,
+			"y": 320,
+			"id": "c03_gem",
+			"title": "这颗不好拿啊。",
+			"trigger": "gem",
+			"scope": "map",
+			"radius": 300,
+			"who": -1,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 2,
+					"text": "为了这颗心，绕了好大一圈。"
+				},
+				{
+					"speaker": 3,
+					"text": "拿到了？"
+				},
+				{
+					"speaker": 2,
+					"text": "嗯。还好你帮我看着。"
+				}
+			]
+		}
+	],
+	"theme": "story3",
+	"version": 9,
+	"width": 7000
+}

@@ -1,1 +1,694 @@
-{"bg":"eff3e9","floating":0,"height":2000,"items":[{"kind":"checkpoint","x":4200,"y":1040},{"kind":"anchor","x":5960,"y":493},{"kind":"goal","x":5960,"y":1980},{"color":0,"fall_delay":1.0,"h":20,"kind":"collapse","paint":"236853","restore_delay":3.0,"w":160,"x":6040,"y":480},{"distance":500,"h":20,"kind":"distance","paint":"343f38","w":160,"x":6120,"y":400},{"color":1,"fall_delay":1.0,"h":20,"kind":"collapse","paint":"343f38","restore_delay":3.0,"w":160,"x":5720,"y":480},{"color":1,"distance":500,"h":20,"kind":"distance","paint":"343f38","w":200,"x":5600,"y":400},{"h":20,"kind":"block","w":240,"x":5840,"y":1980},{"h":220,"kind":"block","paint":"343f38","w":280,"x":5260,"y":1780},{"kind":"gem","x":5960,"y":220},{"disappear_far":true,"distance":500,"h":20,"kind":"distance","paint":"343f38","w":120,"x":5760,"y":320},{"disappear_far":true,"distance":500,"h":20,"kind":"distance","paint":"343f38","w":120,"x":6040,"y":320},{"kind":"blue_spawn","x":2340,"y":1400},{"kind":"pink_spawn","x":2220,"y":1400},{"h":280,"kind":"block","paint":"343f38","w":240,"x":5260,"y":1500},{"distance":150,"h":20,"kind":"distance","paint":"343f38","w":80,"x":5920,"y":180},{"distance":150,"h":80,"kind":"distance","paint":"343f38","w":20,"x":6000,"y":180},{"distance":150,"h":20,"kind":"distance","paint":"343f38","w":100,"x":5920,"y":260},{"distance":150,"h":100,"kind":"distance","paint":"343f38","w":20,"x":5900,"y":180},{"h":20,"kind":"block","paint":"343f38","w":80,"x":6280,"y":400},{"h":20,"kind":"block","paint":"343f38","w":80,"x":5520,"y":400},{"h":120,"kind":"block","paint":"343f38","w":480,"x":1960,"y":1400},{"color":0,"h":80,"kind":"platform","rotation":90,"w":20,"x":2420,"y":1320},{"h":260,"kind":"block","paint":"343f38","w":20,"x":2420,"y":1520},{"h":20,"kind":"block","paint":"343f38","w":20,"x":2420,"y":1780},{"h":100,"kind":"block","paint":"343f38","w":20,"x":2420,"y":1800},{"h":20,"kind":"block","paint":"343f38","w":460,"x":2520,"y":1880},{"h":20,"kind":"block","paint":"343f38","w":180,"x":2980,"y":1880},{"h":40,"kind":"block","paint":"343f38","w":20,"x":2420,"y":1900},{"h":20,"kind":"block","paint":"343f38","w":100,"x":2440,"y":1920},{"h":20,"kind":"block","paint":"343f38","w":20,"x":2520,"y":1900},{"color":-1,"h":36,"kind":"spike","paint":"343f38","w":72,"x":2480,"y":1920},{"h":300,"kind":"block","paint":"343f38","w":20,"x":2520,"y":1320},{"h":20,"kind":"block","paint":"343f38","w":140,"x":2540,"y":1600},{"fall_delay":1.0,"h":20,"kind":"collapse","paint":"343f38","restore_delay":3.0,"w":80,"x":2440,"y":1400},{"fall_delay":1.0,"h":20,"kind":"collapse","paint":"343f38","restore_delay":3.0,"w":80,"x":2440,"y":1440},{"fall_delay":1.0,"h":20,"kind":"collapse","paint":"343f38","restore_delay":3.0,"w":80,"x":2440,"y":1480},{"disappear_far":true,"distance":900,"h":260,"kind":"distance","paint":"343f38","w":20,"x":2520,"y":1620},{"kind":"gem","x":2480,"y":1360},{"fall_delay":0.5,"h":20,"kind":"collapse","one_shot":false,"paint":"343f38","restore_delay":3.0,"w":80,"x":2440,"y":1540},{"h":20,"kind":"platform","w":220,"x":2660,"y":1300},{"h":20,"kind":"platform","w":120,"x":2880,"y":1240},{"h":160,"kind":"block","w":20,"x":2660,"y":1620},{"h":20,"kind":"block","w":380,"x":3160,"y":1880},{"h":20,"kind":"block","w":20,"x":2520,"y":1280},{"h":20,"kind":"block","w":20,"x":2520,"y":1300},{"h":20,"kind":"block","w":120,"x":2400,"y":1280},{"h":100,"kind":"boost","rotation":90,"w":60,"x":2400,"y":1300},{"h":100,"kind":"boost","rotation":180,"w":60,"x":2460,"y":1300},{"h":20,"kind":"block","w":680,"x":2680,"y":1760},{"h":20,"kind":"block","w":180,"x":3360,"y":1760},{"distance":500,"h":20,"kind":"distance","w":480,"x":3560,"y":1880},{"h":20,"kind":"platform","w":220,"x":3320,"y":1280},{"color":-1,"fixed_power":true,"h":20,"kind":"spring","power":1750,"w":20,"x":3620,"y":1880},{"h":20,"kind":"platform","w":280,"x":3680,"y":1040},{"color":-1,"fixed_power":true,"h":36,"kind":"spring","power":1500,"w":72,"x":3280,"y":1760},{"h":100,"kind":"boost","w":1000,"x":2520,"y":1780},{"actions":[],"content":"","dx":0,"dy":160,"kind":"lesson","radius":200,"roles":[],"rule":0,"text":"超级跳","who":-1,"x":3620,"y":1140},{"actions":[],"content":"","dx":0,"dy":160,"kind":"lesson","radius":100,"roles":[],"rule":0,"text":"坚定不移","who":-1,"x":3700,"y":880},{"disappear_far":false,"distance":250,"h":20,"kind":"distance","w":200,"x":4440,"y":1040},{"disappear_far":true,"distance":400,"h":20,"kind":"distance","w":160,"x":4720,"y":1000},{"disappear_far":false,"distance":250,"h":20,"kind":"distance","w":160,"x":4960,"y":920},{"disappear_far":true,"distance":400,"h":20,"kind":"distance","w":100,"x":5160,"y":840},{"h":20,"kind":"block","w":280,"x":4040,"y":1040},{"h":220,"kind":"boost","rotation":180,"w":80,"x":2440,"y":1400},{"kind":"checkpoint","x":5380,"y":800},{"h":20,"kind":"platform","w":120,"x":3000,"y":1320},{"h":20,"kind":"platform","w":80,"x":3160,"y":1240},{"color":-1,"h":36,"kind":"spike","w":72,"x":2760,"y":1300},{"color":-1,"h":36,"kind":"spike","w":72,"x":3040,"y":1320},{"h":20,"kind":"platform","w":20,"x":3120,"y":1320},{"color":-1,"h":36,"kind":"spike","w":72,"x":3420,"y":1280},{"h":20,"kind":"platform","w":200,"x":4320,"y":1500},{"disappear_far":true,"distance":121,"h":20,"kind":"distance","w":740,"x":4520,"y":1500},{"h":560,"kind":"block","paint":"343f38","w":240,"x":5260,"y":800},{"h":140,"kind":"boost","rotation":90,"w":220,"x":5280,"y":1360},{"h":100,"kind":"pink_skill","w":120,"x":2400,"y":1300},{"h":520,"kind":"pink_skill","w":80,"x":2440,"y":1400}],"theme":"story4","version":15,"width":7000}
+{
+	"bg": "eff3e9",
+	"floating": 0,
+	"height": 2000,
+	"items": [
+		{
+			"kind": "checkpoint",
+			"x": 4200,
+			"y": 1040
+		},
+		{
+			"kind": "anchor",
+			"x": 5960,
+			"y": 493
+		},
+		{
+			"kind": "goal",
+			"x": 5960,
+			"y": 1980
+		},
+		{
+			"color": 0,
+			"fall_delay": 1.0,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "236853",
+			"restore_delay": 3.0,
+			"w": 160,
+			"x": 6040,
+			"y": 480
+		},
+		{
+			"distance": 500,
+			"h": 20,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 160,
+			"x": 6120,
+			"y": 400
+		},
+		{
+			"color": 1,
+			"fall_delay": 1.0,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "343f38",
+			"restore_delay": 3.0,
+			"w": 160,
+			"x": 5720,
+			"y": 480
+		},
+		{
+			"color": 1,
+			"distance": 500,
+			"h": 20,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 200,
+			"x": 5600,
+			"y": 400
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 240,
+			"x": 5840,
+			"y": 1980
+		},
+		{
+			"h": 220,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 280,
+			"x": 5260,
+			"y": 1780
+		},
+		{
+			"kind": "gem",
+			"x": 5960,
+			"y": 220
+		},
+		{
+			"disappear_far": true,
+			"distance": 500,
+			"h": 20,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 120,
+			"x": 5760,
+			"y": 320
+		},
+		{
+			"disappear_far": true,
+			"distance": 500,
+			"h": 20,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 120,
+			"x": 6040,
+			"y": 320
+		},
+		{
+			"kind": "blue_spawn",
+			"x": 2340,
+			"y": 1400
+		},
+		{
+			"kind": "pink_spawn",
+			"x": 2220,
+			"y": 1400
+		},
+		{
+			"h": 280,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 240,
+			"x": 5260,
+			"y": 1500
+		},
+		{
+			"distance": 150,
+			"h": 20,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 80,
+			"x": 5920,
+			"y": 180
+		},
+		{
+			"distance": 150,
+			"h": 80,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 20,
+			"x": 6000,
+			"y": 180
+		},
+		{
+			"distance": 150,
+			"h": 20,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 100,
+			"x": 5920,
+			"y": 260
+		},
+		{
+			"distance": 150,
+			"h": 100,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 20,
+			"x": 5900,
+			"y": 180
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 80,
+			"x": 6280,
+			"y": 400
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 80,
+			"x": 5520,
+			"y": 400
+		},
+		{
+			"h": 120,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 480,
+			"x": 1960,
+			"y": 1400
+		},
+		{
+			"color": 0,
+			"h": 80,
+			"kind": "platform",
+			"rotation": 90,
+			"w": 20,
+			"x": 2420,
+			"y": 1320
+		},
+		{
+			"h": 260,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2420,
+			"y": 1520
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2420,
+			"y": 1780
+		},
+		{
+			"h": 100,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2420,
+			"y": 1800
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 460,
+			"x": 2520,
+			"y": 1880
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 180,
+			"x": 2980,
+			"y": 1880
+		},
+		{
+			"h": 40,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2420,
+			"y": 1900
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 100,
+			"x": 2440,
+			"y": 1920
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2520,
+			"y": 1900
+		},
+		{
+			"color": -1,
+			"h": 36,
+			"kind": "spike",
+			"paint": "343f38",
+			"w": 72,
+			"x": 2480,
+			"y": 1920
+		},
+		{
+			"h": 300,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2520,
+			"y": 1320
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 140,
+			"x": 2540,
+			"y": 1600
+		},
+		{
+			"fall_delay": 1.0,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "343f38",
+			"restore_delay": 3.0,
+			"w": 80,
+			"x": 2440,
+			"y": 1400
+		},
+		{
+			"fall_delay": 1.0,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "343f38",
+			"restore_delay": 3.0,
+			"w": 80,
+			"x": 2440,
+			"y": 1440
+		},
+		{
+			"fall_delay": 1.0,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "343f38",
+			"restore_delay": 3.0,
+			"w": 80,
+			"x": 2440,
+			"y": 1480
+		},
+		{
+			"disappear_far": true,
+			"distance": 900,
+			"h": 260,
+			"kind": "distance",
+			"paint": "343f38",
+			"w": 20,
+			"x": 2520,
+			"y": 1620
+		},
+		{
+			"kind": "gem",
+			"x": 2480,
+			"y": 1360
+		},
+		{
+			"fall_delay": 0.5,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "343f38",
+			"restore_delay": 3.0,
+			"w": 80,
+			"x": 2440,
+			"y": 1540
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 220,
+			"x": 2660,
+			"y": 1300
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 120,
+			"x": 2880,
+			"y": 1240
+		},
+		{
+			"h": 160,
+			"kind": "block",
+			"w": 20,
+			"x": 2660,
+			"y": 1620
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 380,
+			"x": 3160,
+			"y": 1880
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 20,
+			"x": 2520,
+			"y": 1280
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 20,
+			"x": 2520,
+			"y": 1300
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 120,
+			"x": 2400,
+			"y": 1280
+		},
+		{
+			"h": 100,
+			"kind": "boost",
+			"rotation": 90,
+			"w": 60,
+			"x": 2400,
+			"y": 1300
+		},
+		{
+			"h": 100,
+			"kind": "boost",
+			"rotation": 180,
+			"w": 60,
+			"x": 2460,
+			"y": 1300
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 680,
+			"x": 2680,
+			"y": 1760
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 180,
+			"x": 3360,
+			"y": 1760
+		},
+		{
+			"distance": 500,
+			"h": 20,
+			"kind": "distance",
+			"w": 480,
+			"x": 3560,
+			"y": 1880
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 220,
+			"x": 3320,
+			"y": 1280
+		},
+		{
+			"color": -1,
+			"fixed_power": true,
+			"h": 20,
+			"kind": "spring",
+			"power": 1750,
+			"w": 20,
+			"x": 3620,
+			"y": 1880
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 280,
+			"x": 3680,
+			"y": 1040
+		},
+		{
+			"color": -1,
+			"fixed_power": true,
+			"h": 36,
+			"kind": "spring",
+			"power": 1500,
+			"w": 72,
+			"x": 3280,
+			"y": 1760
+		},
+		{
+			"h": 100,
+			"kind": "boost",
+			"w": 1000,
+			"x": 2520,
+			"y": 1780
+		},
+		{
+			"actions": [],
+			"content": "",
+			"dx": 0,
+			"dy": 160,
+			"kind": "lesson",
+			"radius": 100,
+			"roles": [],
+			"rule": 0,
+			"text": "坚定不移",
+			"who": -1,
+			"x": 3620,
+			"y": 1020
+		},
+		{
+			"distance": 250,
+			"h": 20,
+			"kind": "distance",
+			"w": 200,
+			"x": 4440,
+			"y": 1040
+		},
+		{
+			"disappear_far": true,
+			"distance": 400,
+			"h": 20,
+			"kind": "distance",
+			"w": 160,
+			"x": 4720,
+			"y": 1000
+		},
+		{
+			"distance": 250,
+			"h": 20,
+			"kind": "distance",
+			"w": 160,
+			"x": 4960,
+			"y": 920
+		},
+		{
+			"disappear_far": true,
+			"distance": 400,
+			"h": 20,
+			"kind": "distance",
+			"w": 100,
+			"x": 5160,
+			"y": 840
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 280,
+			"x": 4040,
+			"y": 1040
+		},
+		{
+			"h": 220,
+			"kind": "boost",
+			"rotation": 180,
+			"w": 80,
+			"x": 2440,
+			"y": 1400
+		},
+		{
+			"kind": "checkpoint",
+			"x": 5380,
+			"y": 800
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 120,
+			"x": 3000,
+			"y": 1320
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 80,
+			"x": 3160,
+			"y": 1240
+		},
+		{
+			"color": -1,
+			"h": 36,
+			"kind": "spike",
+			"w": 72,
+			"x": 2760,
+			"y": 1300
+		},
+		{
+			"color": -1,
+			"h": 36,
+			"kind": "spike",
+			"w": 72,
+			"x": 3040,
+			"y": 1320
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 20,
+			"x": 3120,
+			"y": 1320
+		},
+		{
+			"color": -1,
+			"h": 36,
+			"kind": "spike",
+			"w": 72,
+			"x": 3420,
+			"y": 1280
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 200,
+			"x": 4320,
+			"y": 1500
+		},
+		{
+			"disappear_far": true,
+			"distance": 121,
+			"h": 20,
+			"kind": "distance",
+			"w": 740,
+			"x": 4520,
+			"y": 1500
+		},
+		{
+			"h": 560,
+			"kind": "block",
+			"paint": "343f38",
+			"w": 240,
+			"x": 5260,
+			"y": 800
+		},
+		{
+			"h": 140,
+			"kind": "boost",
+			"rotation": 90,
+			"w": 220,
+			"x": 5280,
+			"y": 1360
+		},
+		{
+			"h": 100,
+			"kind": "pink_skill",
+			"w": 120,
+			"x": 2400,
+			"y": 1300
+		},
+		{
+			"h": 520,
+			"kind": "pink_skill",
+			"w": 80,
+			"x": 2440,
+			"y": 1400
+		},
+		{
+			"cooldown": 20.0,
+			"id": "chat_1968740139",
+			"kind": "chat",
+			"lines": [
+				{
+					"speaker": 0,
+					"text": "糟了，这儿不能久站！"
+				},
+				{
+					"speaker": 1,
+					"text": "先往能落脚的地方走，我看着你。"
+				},
+				{
+					"speaker": 0,
+					"text": "你也快点，别落在后面。"
+				}
+			],
+			"once": true,
+			"radius": 120,
+			"scope": "near",
+			"seconds": 2.4,
+			"title": "快跑！",
+			"trigger": "point",
+			"who": 0,
+			"x": 2480,
+			"y": 1360
+		},
+		{
+			"fall_delay": 1.0,
+			"h": 20,
+			"kind": "collapse",
+			"paint": "343f38",
+			"restore_delay": 3.0,
+			"w": 80,
+			"x": 2440,
+			"y": 1520
+		},
+		{
+			"cooldown": 20.0,
+			"id": "chat_2294055822",
+			"kind": "chat",
+			"lines": [
+				{
+					"speaker": 0,
+					"text": "咱俩太近，路不一定好走。"
+				},
+				{
+					"speaker": 1,
+					"text": "那我挪一点，你看板子。"
+				},
+				{
+					"speaker": 0,
+					"text": "好。远了也喊我。"
+				},
+				{
+					"speaker": 1,
+					"text": "嗯，分开走几步，也还是一起的。"
+				}
+			],
+			"once": true,
+			"radius": 260,
+			"scope": "near",
+			"seconds": 2.4,
+			"title": "距离",
+			"trigger": "checkpoint",
+			"who": -1,
+			"x": 4180,
+			"y": 1000
+		}
+	],
+	"theme": "story4",
+	"version": 16,
+	"width": 7000
+}

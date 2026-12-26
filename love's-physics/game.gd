@@ -19,7 +19,7 @@ var object_brake := 1200.0
 const Campaign = preload("res://campaign.gd")
 var chapter := 0
 var story_changes := ConfigFile.new()
-var story_path := "user://campaign.cfg"
+var story_path := "res://maps"
 var touches := {}
 var crystals := 0
 var shine := {}
@@ -170,8 +170,6 @@ var soundtrack := preload("res://game_audio.gd").new()
 
 func _ready():
 	get_tree().set_auto_accept_quit(false)
-	if not get_tree().has_meta("test_input") and FileAccess.file_exists(story_path):
-		if story_changes.load(story_path)!=OK: push_warning("读取本机主线修改失败，已使用内置关卡")
 	audio.name = "SoundEffects"
 	add_child(audio)
 	add_child(soundtrack)
@@ -334,44 +332,47 @@ func lost_connection(message: String):
 	title()
 	lobby(message)
 
+func chapter_file(n: int) -> String:
+	var matches := []
+	for name in DirAccess.get_files_at(story_path):
+		if name.begins_with("主线 %02d "%n) and name.ends_with(".json"):
+			matches.append(name)
+	if matches.size()!=1: return ""
+	return story_path.path_join(matches[0])
+
 func chapter_data(n: int) -> Dictionary:
-	if not lan.is_guest() and story_changes.has_section_key("maps",str(n)):
-		var source = story_changes.get_value("maps",str(n))
-		if source is String:
-			var doc := Maps.decode(source)
-			if not doc.has("error") and doc.theme=="story"+str(n) and Maps.check(doc.items,doc.floating)=="":
-				var result := Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
-				result.chapter = n
-				result.local_edit = true
-				return result
-		push_warning("主线地图校验失败，已使用内置关卡 "+str(n))
-	var content = preload("res://story_content.gd")
-	if content.BUNDLED.has(n):
-		var doc := Maps.decode(JSON.stringify(content.BUNDLED[n].data))
-		if not doc.has("error") and Maps.check(doc.items,doc.floating)=="":
-			var result := Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
-			result.chapter = n
-			result.local_edit = true
-			return result
-	return Campaign.build(n)
+	var path := chapter_file(n)
+	if path.is_empty(): return {"error":"maps/ 中需要唯一的主线 %02d 地图 JSON"%n}
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file==null: return {"error":"无法读取主线地图："+path}
+	var doc := Maps.decode(file.get_as_text())
+	if doc.has("error"): return doc
+	var problem := Maps.check(doc.items,doc.floating)
+	if problem!="": return {"error":"第 %02d 关："%n+problem}
+	var result := Maps.build(doc.items,doc.extent,"story"+str(n),doc.floating,doc.bg)
+	result.chapter = n
+	result.local_edit = true
+	return result
 
 func save_chapter(n: int,source: String) -> bool:
-	if n not in range(1,9): return false
-	if not source.is_empty():
-		var doc := Maps.decode(source)
-		if doc.has("error") or doc.theme!="story"+str(n) or Maps.check(doc.items,doc.floating)!="": return false
-	var next := ConfigFile.new()
-	if story_changes.has_section("maps"):
-		for key in story_changes.get_section_keys("maps"):
-			if key!=str(n): next.set_value("maps",key,story_changes.get_value("maps",key))
-	if not source.is_empty(): next.set_value("maps",str(n),source)
-	if next.save(story_path+".tmp")!=OK: return false
-	if DirAccess.rename_absolute(story_path+".tmp",story_path)!=OK: return false
-	story_changes = next
-	return true
+	var path := chapter_file(n)
+	if path.is_empty() or source.is_empty(): return false
+	var doc := Maps.decode(source)
+	if doc.has("error") or Maps.check(doc.items,doc.floating)!="": return false
+	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if file==null: return false
+	file.store_string(source)
+	file.close()
+	return DirAccess.rename_absolute(path+".tmp",path)==OK
 
 func load_chapter(n: int,story := false):
-	custom = chapter_data(n)
+	var loaded := chapter_data(n)
+	if loaded.has("error"):
+		mode = Mode.SELECT
+		ui.menu(["返回选关"],[select_level])
+		ui.note(str(loaded.error),300,28)
+		return
+	custom = loaded
 	load_level(0,false,story)
 
 func select_level():

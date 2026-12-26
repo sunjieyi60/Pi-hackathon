@@ -608,10 +608,9 @@ func ask_new():
 func story_list():
 	var panel := make_modal()
 	label(panel,"主线地图",60,42,920,42)
-	label(panel,"普通保存只生成自制地图。编辑后回这里，可应用到本机主线。",60,128,930,26)
+	label(panel,"默认主线读取maps/ 中对应的主线 JSON；应用修改会写回该文件。",60,128,930,26)
 	for i in 8:
 		var title := "%02d　%s" % [i+1,game.Campaign.NAMES[i]]
-		if game.story_changes.has_section_key("maps",str(i+1)): title += "　· 已修改"
 		button(panel,title,60+470*(i%2),220+110*floori(i/2.0),446,func():
 			if Maps.encode(items,extent,scenery,floating,bg)!=saved:
 				confirm("打开主线副本将替换当前未保存的修改，继续吗？",load_story.bind(i+1))
@@ -620,10 +619,7 @@ func story_list():
 	if scenery.begins_with("story"):
 		var index := int(scenery.trim_prefix("story"))
 		button(panel,"应用到主线 %02d" % index,633,718,347,func():
-			confirm("将当前地图用于本机第 %02d 关？会替换之前应用的版本。" % index,apply_story.bind(index,false)),true)
-		if game.story_changes.has_section_key("maps",str(index)):
-			button(panel,"恢复原版 %02d" % index,321,718,286,func():
-				confirm("恢复内置第 %02d 关？画布保留当前内容，可另存副本。" % index,apply_story.bind(index,true)))
+			confirm("将当前地图写入 主线 JSON 第 %02d 关？" % index,apply_story.bind(index,false)),true)
 
 func apply_story(index: int,revert: bool):
 	if not revert and not validate_map(): return
@@ -632,14 +628,17 @@ func apply_story(index: int,revert: bool):
 		say("未能保存主线修改，请检查地图格式、文件大小和写入权限。",true)
 		return
 	if not revert: saved = source
-	say("已恢复原版主线，画布仍保留修改。" if revert else "已应用到主线 %02d　·　联机时使用房主的版本。" % index)
+	say("已恢复原版主线，画布仍保留修改。" if revert else "已写入 主线 JSON 第 %02d 关　·　联机使用房主地图。" % index)
 
 func load_story(index: int):
 	var doc: Dictionary = game.chapter_data(index)
+	if doc.has("error"):
+		say(str(doc.error),true)
+		return
 	restore(doc.items,"主线 %02d %s" % [index,game.Campaign.NAMES[index-1]],doc.extent,doc.theme,doc.floating,doc.bg)
 	file_name = ""
 	select_tool(0)
-	say("主线副本　·　普通保存到自制地图。再次点击「主线地图」可应用修改或恢复原版。")
+	say("主线副本　·　普通保存到自制地图；「应用到主线」写回maps/ 中对应的主线 JSON。")
 
 func ask_template():
 	open_list(true)
