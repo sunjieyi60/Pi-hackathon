@@ -1384,7 +1384,7 @@ func paint(t: Dictionary):
 		canvas.draw_rect(r,Color("a88c3950"))
 		Tiles.board_pattern(canvas,"distance",r)
 		canvas.draw_rect(r,Color("80651e"),false,3)
-		canvas.draw_string(game.ui.font,r.position+Vector2(8,-12),"距离 ≥ %d px" % t.get("distance",500),HORIZONTAL_ALIGNMENT_LEFT,-1,26,INK)
+		canvas.draw_string(game.ui.font,r.position+Vector2(8,-12),("距离 > %d px 消失" if t.get("disappear_far",false) else "距离 ≥ %d px 出现") % t.get("distance",500),HORIZONTAL_ALIGNMENT_LEFT,-1,26,INK)
 		var spawns := items.filter(func(item): return item.kind.ends_with("_spawn"))
 		if spawns.size()==2 and t==selected_item():
 			var a := Vector2(spawns[0].x,spawns[0].y)
@@ -1658,19 +1658,20 @@ func snap_rect(rect: Rect2,exclude: Array,kind: String) -> Vector2:
 func distance_dialog(t: Dictionary):
 	var panel := make_modal()
 	label(panel,"距离板",60,55,900,40)
-	label(panel,"两人直线距离达到此值时显示并启用，低于此值时消失。",60,155,920,25)
+	label(panel,"设置两人直线距离与板块显隐的关系。恢复时仍检查阻挡。",60,155,920,25)
+	var mode := lesson_choice(panel,60,360,920,["距离 ≥ 阈值时出现","距离 > 阈值时消失"],int(t.get("disappear_far",false)))
 	var field_ := LineEdit.new()
 	field_.position = Vector2(60,250)
 	field_.size = Vector2(920,65)
 	field_.text = str(t.get("distance",500))
 	style(field_,30)
 	panel.add_child(field_)
-	var error := label(panel,"",60,370,920,25)
+	var error := label(panel,"",60,465,920,25)
 	button(panel,"取消",60,650,250,close_modal)
 	button(panel,"应用距离",660,650,320,func():
 		if not field_.text.is_valid_int() or int(field_.text)<1 or int(field_.text)>65536:
 			error.text = "请输入 1–65536 像素的整数距离"
 			return
 		close_modal()
-		change_selected({"distance":int(field_.text)})
+		change_selected({"distance":int(field_.text),"disappear_far":mode.selected==1})
 	,true)

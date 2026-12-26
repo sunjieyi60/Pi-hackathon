@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 14
+const VERSION := 15
 const EXTRAS := ["gem","anchor","lesson"]
 const ZONES := ["boost","no_pink","no_blue","pink_skill","blue_skill"]
 const PAINT := ["distance","collapse","block","platform","spring","spike","background"]
@@ -29,7 +29,7 @@ static func decode(source: String) -> Dictionary:
 	var bad := {"error":"文件损坏、版本不支持或地图数据越界"}
 	if source.length()>LIMIT or source.to_utf8_buffer().size()>LIMIT: return bad
 	var doc = JSON.parse_string(source)
-	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,VERSION] or not doc.get("items") is Array: return bad
+	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,VERSION] or not doc.get("items") is Array: return bad
 	if doc.items.size()>256: return bad
 	var extent := DEFAULT_SIZE
 	if doc.version>=2:
@@ -53,6 +53,9 @@ static func decode(source: String) -> Dictionary:
 			var threshold = raw.get("distance",500)
 			if not number(threshold) or threshold<1 or threshold>MAX_SIDE: return bad
 			t.distance = int(threshold)
+			var disappear = raw.get("disappear_far",false)
+			if not disappear is bool: return bad
+			if disappear: t.disappear_far = true
 		if t.kind=="collapse":
 			var once = raw.get("one_shot",false)
 			if not once is bool: return bad
@@ -163,7 +166,7 @@ static func collider(p: Array) -> Rect2:
 	return strip(r,p[5]) if p.size()>4 and p[4] else r
 
 static func terrain(t: Dictionary) -> Array:
-	return [t.x,t.x+t.w,t.y,t.h,t.kind=="platform",t.get("rotation",0),t.get("skin",""),t.get("color",-1),t.get("paint",""),t.get("flat",0),t.get("fall_delay",0.0),t.get("restore_delay",3.0),t.get("distance",0),t.get("one_shot",false)]
+	return [t.x,t.x+t.w,t.y,t.h,t.kind=="platform",t.get("rotation",0),t.get("skin",""),t.get("color",-1),t.get("paint",""),t.get("flat",0),t.get("fall_delay",0.0),t.get("restore_delay",3.0),t.get("distance",0),t.get("one_shot",false),t.get("disappear_far",false)]
 
 static func free_placement(kind: String,mask: int) -> bool:
 	var flag := 1 if kind.ends_with("_spawn") else 2 if kind in ["spring","spike"] else 4 if kind.ends_with("goal") else 0
