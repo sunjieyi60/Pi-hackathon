@@ -126,6 +126,7 @@ func update_lock(dt: float, seconds: float, refill: float, allow: bool):
 		elif energy>=minf(tuning.lock_min_energy,seconds) and can_stand():
 			set_crouch(false)
 			remaining = energy
+			tuning.stats.event("locks",0 if prefix=="blue" else 1)
 			jump_age = -1
 			boost_axis = Vector2.ZERO
 			boost_auto = false
@@ -172,6 +173,9 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 	trim_jump(dt)
 	velocity.y = minf(terminal, velocity.y+gravity*dt)
 	if ((grounded and pressed) or head_jump) and can_stand():
+		if head_jump:
+			tuning.achievements.event("head",0 if prefix=="blue" else 1)
+			tuning.stats.event("head_jumps",0 if prefix=="blue" else 1)
 		clear_head_jump()
 		set_crouch(false)
 		# Height scales with speed squared. Account for one half physics step.

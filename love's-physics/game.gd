@@ -109,10 +109,13 @@ const LEVELS := [
 	"goals":[Vector2(960,340),Vector2(1610,650)]}
 ]
 const Interface = preload("res://interface.gd")
-enum Mode { TITLE, SELECT, PLAY, PAUSE, FADE, LOBBY, CHOICE, CARD, EDITOR, OPENING }
+enum Mode { TITLE, SELECT, PLAY, PAUSE, FADE, LOBBY, CHOICE, CARD, EDITOR, OPENING, RESULT }
 const Maps = preload('res://map_format.gd')
 var editor := preload('res://map_editor.gd').new()
 var custom := {}
+var settlement := preload("res://settlement.gd").new()
+var stats := preload("res://coop_stats.gd").new()
+var achievements := preload("res://achievements.gd").new()
 var album := preload("res://album.gd").new()
 var lan := preload("res://lan.gd").new()
 var mode := Mode.TITLE
@@ -181,9 +184,16 @@ func _ready():
 	add_child(lan)
 	album.name = "Album"
 	add_child(album)
+	achievements.name = "Achievements"
+	add_child(achievements)
+	stats.name = "CoopStats"
+	add_child(stats)
+	settlement.name = "Settlement"
+	add_child(settlement)
 	title()
 
 func _exit_tree():
+	stats.save()
 	chime.stop()
 
 func _input(event):
@@ -225,6 +235,8 @@ func _process(dt):
 		a.offer = move_toward(a.offer,goal,dt*2.3)
 
 func title():
+	stats.leave()
+	settlement.reset_journey()
 	chime.stop()
 	opening.hide()
 	editor.testing = false
@@ -243,6 +255,11 @@ func title():
 		ui.menu(["开始","局域网双人","我们的收藏","地图编辑器","设置","退出"],[select_level,lobby,album.browse,editor.enter,prefs.open,get_tree().quit])
 	else:
 		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,get_tree().quit])
+
+	ui.add_button("关卡成就",achievements.browse,955)
+	ui.buttons[-1].position.x = 520
+	ui.add_button("同行足迹",stats.browse,955)
+	ui.buttons[-1].position.x = 990
 
 func lobby(message := ""):
 	lan.close()
@@ -320,11 +337,12 @@ func legacy_select():
 		ui.note("已连接 · 你是小粉　请选择关卡",2,28)
 
 func pause_game():
+	stats.flush()
 	mode = Mode.PAUSE
 	retry_elapsed = 0.0
 	retry_meter.queue_redraw()
-	var names := ["继续","重试","设置"]
-	var actions := [request_resume,retry_now,prefs.open]
+	var names := ["继续","重试","成就","同行足迹","设置"]
+	var actions := [request_resume,retry_now,achievements.browse.bind(maxi(1,chapter)),stats.browse.bind(chapter),prefs.open]
 	if level==0 and editor.testing:
 		names.append("返回编辑器")
 		actions.append(editor.enter)
@@ -335,6 +353,9 @@ func pause_game():
 		names.append("离开房间" if lan.active() else "回到标题")
 		actions.append(title)
 	ui.menu(names,actions,true)
+	for j in ui.buttons.size():
+		ui.buttons[j].position.y = 290+j*108
+		ui.buttons[j].size.y = 90
 	if not data.get("gems",[]).is_empty(): ui.note(count_text(),196,32)
 	if lan.active() and lan.partner>0:
 		var link = lan.peer.get_peer(lan.partner)
@@ -413,6 +434,7 @@ func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",feature
 	load_level(0)
 
 func load_level(n: int,death := false,story := false):
+	settlement.reset()
 	ropes = [{},{}]
 	collapsing.clear()
 	distance_boards.clear()
@@ -433,6 +455,8 @@ func load_level(n: int,death := false,story := false):
 	level = n
 	data = custom if n==0 else LEVELS[n-1]
 	chapter = data.get("chapter",0)
+	achievements.reset(death)
+	stats.begin()
 	mode = Mode.PLAY
 	helper = -1
 	holder = -1
@@ -520,10 +544,19 @@ func at_goal(i: int) -> bool:
 		return absf(delta.x)<=110 and delta.y>=-164 and delta.y<=actors[i].height
 	return absf(delta.x) <= 110 and absf(delta.y) < 1
 
-func transition(target: int):
+func transition(target: int,fallen := 0):
+	if mode!=Mode.PLAY: return
+	if target!=level:
+		achievements.finish()
+		stats.finish()
+		if not editor.testing:
+			settlement.remember_level()
+			if settlement.is_final(target): settlement.capture(target)
+	else: stats.death(fallen)
 	dying = target==level
 	death_time = 0
 	if dying:
+		achievements.failed = true
 		for a in actors: a.hide()
 		art.queue_redraw()
 	if chapter and target==1 and not album.completed.has(chapter): album.completed.append(chapter)
@@ -545,6 +578,7 @@ func _physics_process(dt):
 	if mode==Mode.EDITOR:
 		if Input.is_action_just_pressed("pause_game"): editor.cancel()
 		return
+	if mode==Mode.RESULT: return
 	if mode==Mode.CHOICE:
 		album.tick()
 		return
@@ -568,25 +602,9 @@ func _physics_process(dt):
 		art.queue_redraw()
 		ui.veil.color = Color(0,0,0,smoothstep(0.35 if dying else 0.05,fade_seconds+(0.55 if dying else 0),fade))
 		if fade >= fade_seconds+(0.55 if dying else 0):
-			if level==0 and destination==1:
-				if chapter:
-					if chapter<8: load_chapter(chapter+1)
-					else: album.finish()
-				elif editor.testing: editor.enter("试玩成功　·　已返回编辑器")
-				else:
-					lan.return_to_maps()
-					if data.get("featured",false):
-						world.hide()
-						art.hide()
-						ui.veil.color.a = 0
-						legacy_select()
-					else: editor.browse()
-			elif destination > LEVELS.size():
-				album.finish()
-				ui.panel.modulate.a = 0
-				ui.panel.create_tween().tween_property(ui.panel,"modulate:a",1.0,0.45)
-			else:
-				load_level(destination,level==0 and destination==0)
+			if not dying and settlement.is_final(destination):
+				settlement.open()
+			else: advance_after_clear(destination)
 		return
 	if mode != Mode.PLAY:
 		return
@@ -594,6 +612,7 @@ func _physics_process(dt):
 		if level!=0 and Input.is_action_just_pressed("level_" + str(n)):
 			load_level(n,false,n==1 and level!=1)
 			return
+	stats.tick(dt)
 	actors[0].keys = lan.take_input() if lan.is_host() else Player.read_keys("blue")
 	actors[1].keys = Player.read_network_keys() if lan.is_host() else Player.read_keys("pink")
 	intro += dt
@@ -630,7 +649,10 @@ func _physics_process(dt):
 				a.walk(dt,actors[1-i],speed,crouch_speed,gravity,jump,terminal)
 			a.position.x = clampf(a.position.x,32,world_width-32)
 			if a.position.y > (data.extent.y+85 if level==0 else 1165):
-				transition(level)
+				var fallen := 0
+				for j in 2:
+					if actors[j].position.y>(data.extent.y+85 if level==0 else 1165): fallen |= 1<<j
+				transition(level,fallen)
 				return
 			if not spring_timers.is_empty():
 				spring(i)
@@ -639,23 +661,34 @@ func _physics_process(dt):
 		if helper<0:
 			hold_hands()
 	if level==0:
+		var hit_spike := 0
 		for i in 2:
 			var a = actors[i]
 			var body: Rect2 = a.hurtbox()
 			for spike in data.spikes:
 				if Maps.hit(spike,i,body):
-					transition(0)
-					return
+					achievements.event("spike",i)
+					hit_spike |= 1<<i
+		if hit_spike:
+			transition(0,hit_spike)
+			return
 		if Zones.after(self):
-			transition(0)
+			var blocked := 0
+			for zone in data.zones:
+				if zone.kind in ["no_pink","no_blue"]:
+					var who := int(zone.kind=="no_pink")
+					if Maps.bounds(zone).intersects(actors[who].hurtbox()): blocked |= 1<<who
+			transition(0,blocked)
 			return
 	if data.has("gems"):
 		for j in data.gems.size():
 			if crystals & (1<<j): continue
 			for actor in actors:
 				if Zones.body(actor).grow(21).has_point(data.gems[j]):
+					achievements.event("gem",actors.find(actor))
 					collect(crystals | (1<<j))
 					break
+	achievements.tick(dt)
 	art.update_hint(dt)
 	for a in actors:
 		a.animate(dt)
@@ -726,6 +759,7 @@ func try_reach():
 		if low.remaining>0 or delta.y>reach_height or absf(delta.x)>reach_width or absf(low.position.x-edge)>78:
 			continue
 		helper = i
+		stats.event("hands",i)
 		pull_time = 0
 		origin = low.position
 		brace = high.position
@@ -754,6 +788,7 @@ func lift(dt):
 		low.position = landing
 		high.arm = Vector2.ZERO
 		low.arm = Vector2.ZERO
+		stats.event("rescues",helper)
 		helper = -1
 
 # Saved maps keep stable preset IDs even when a designer retunes launch speeds.
@@ -805,6 +840,7 @@ func spring(i: int):
 		a.velocity = a.velocity.slide(n)*spring_side_retention+n*v
 		if n.x!=0: a.momentum = true
 		a.launched = true
+		achievements.event("spring",i)
 		a.clear_head_jump()
 		return
 
@@ -820,6 +856,9 @@ func send_wave(i: int):
 	if distance>=wave_radius or target.remaining>0:
 		return
 	var impulse := offset.normalized()*wave_force*(1.0-distance/wave_radius)
+	if impulse.length()>0:
+		achievements.event("wave",i)
+		stats.event("waves",i)
 	apply_impulse(target,impulse)
 	if source.remaining<=0 and recoil_ratio>0:
 		apply_impulse(source,-impulse*recoil_ratio)
@@ -888,18 +927,24 @@ func update_links(dt):
 	for a in actors: a.arm = Vector2.ZERO
 	if holder>=0 and (actors[holder].remaining<=0 or not actors[holder].using(Player.DOWN)): holder = -1
 	for i in 2:
+		if ropes[i].is_empty(): stats.reel(1-i,false,dt)
 		if not ropes[i].is_empty():
 			activate_rope(i)
 			if actors[i].using(Player.HOOK) or actors[i].remaining>0 or (fixed_anchor==Vector2.ZERO and actors[1-i].remaining<=0):
 				detach()
+				stats.reel(1-i,false,dt)
 			else:
 				var pull: bool = fixed_anchor==Vector2.ZERO and actors[1-i].using(Player.REEL)
+				var before_reel := rope_length
 				rope_length = move_toward(rope_length,minf(min_rope,original_rope) if pull else original_rope,reel_speed*dt)
+				stats.reel(1-i,pull and rope_length<before_reel-0.001,dt)
 			store_rope(i)
 		elif actors[i].using(Player.HOOK) and can_hook(i):
 			var pin := Vector2.ZERO if partner_hook(i) else socket(i)
 			ropes[i] = {"pin":pin,"length":actors[i].position.distance_to(actors[1-i].position if pin==Vector2.ZERO else pin)}
 			ropes[i].original = ropes[i].length
+			achievements.event("hook",i)
+			stats.event("hooks",i)
 			actors[i].clear_head_jump()
 	restore_rope_view()
 	resolve_swing_pair(dt)
@@ -997,6 +1042,7 @@ func hold_hands():
 					store_rope(j)
 			restore_rope_view()
 			holder = i
+			stats.event("hands",i)
 			low.velocity = Vector2.ZERO
 			low.momentum = false
 			low.launched = false
@@ -1040,3 +1086,25 @@ func swing(dt: float):
 		a.velocity -= normal*maxf(0,a.velocity.dot(normal))
 	if terrain_floor(a) and not grounded:
 		detach()
+
+
+func advance_after_clear(target: int):
+	if level==0 and target==1:
+		if chapter:
+			if chapter<8: load_chapter(chapter+1)
+			else: album.finish()
+		elif editor.testing: editor.enter("试玩成功　·　已返回编辑器")
+		else:
+			lan.return_to_maps()
+			if data.get("featured",false):
+				world.hide()
+				art.hide()
+				ui.veil.color.a = 0
+				legacy_select()
+			else: editor.browse()
+	elif target > LEVELS.size():
+		album.finish()
+		ui.panel.modulate.a = 0
+		ui.panel.create_tween().tween_property(ui.panel,"modulate:a",1.0,0.45)
+	else:
+		load_level(target,level==0 and target==0)

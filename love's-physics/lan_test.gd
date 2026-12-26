@@ -83,6 +83,8 @@ func run():
 		await tap(KEY_7)
 		await expect(func(): return game.level==7 and not game.lan.loading,"final ready")
 		game.actors[1].position = game.data.goals[1]
+		await expect(func(): return game.mode==game.Mode.RESULT,"whole-round settlement")
+		game.settlement.proceed()
 		await expect(func(): return game.mode==game.Mode.CHOICE,"end question")
 		await frames(8)
 		await tap(KEY_D)

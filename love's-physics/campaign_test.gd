@@ -69,6 +69,9 @@ func run():
 		check(game.crystals==0 and game.checkpoint==Vector2.ZERO,"retry")
 		for i in 2: game.actors[i].position = data.goal+Vector2(40-80*i,0)
 		await frames(48)
+		if n==8:
+			check(game.mode==game.Mode.RESULT,"whole-round settlement")
+			game.settlement.proceed()
 		check((n<8 and game.chapter==n+1) or (n==8 and game.mode==game.Mode.CHOICE),"finish "+str(n))
 	check(game.prefs.cleared and game.prefs.flags.select,"unlock")
 	game.prefs.flags.select=false

@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 17
+const VERSION := 19
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
@@ -141,6 +141,8 @@ func start_round(n: int):
 	loading = true
 	timeout = game.ready_timeout
 	begin.rpc_id(partner,epoch,n,game.mode==game.Mode.OPENING,Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating,game.custom.bg) if n==0 and (not game.chapter or game.custom.get("local_edit",false)) else "",game.chapter,game.crystals)
+	game.achievements.receive.rpc_id(partner,epoch,game.achievements.unlocked.keys(),true)
+	game.stats.sync(true)
 
 func return_to_maps():
 	if is_host() and partner>1:
@@ -268,6 +270,7 @@ func command(number: int,value: int):
 		pause_request = value
 
 func sync_pause(value: bool):
+	if value: game.stats.flush()
 	if is_host() and partner>1:
 		held = 0
 		edges = 0
