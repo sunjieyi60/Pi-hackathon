@@ -338,7 +338,7 @@ func journey_history(offset := 0):
 	var ui = game.ui
 	ui.menu([],[],paused)
 	ui.note("整局纪念 · 我们一起走过",70,42)
-	if journeys.is_empty(): ui.note("这一局结束后，你们的故事会留在这里。",430,30)
+	if journeys.is_empty(): ui.note("完整通关八关后，你们的故事会留在这里。",430,30)
 	for j in mini(3,maxi(0,journeys.size()-offset)):
 		var entry: Dictionary = journeys[journeys.size()-1-offset-j]
 		var memory: Dictionary = entry.memory

@@ -9,101 +9,123 @@ func frames(n: int):
 func check(ok: bool,label: String):
 	if not ok: failures += 1
 	print("PASS " if ok else "FAIL ",label)
+func same(a,b) -> bool:
+	if (a is float or a is int) and (b is float or b is int): return absf(float(a)-float(b))<0.0001
+	if a is Dictionary and b is Dictionary:
+		if a.size()!=b.size(): return false
+		for key in a:
+			if not b.has(key) or not same(a[key],b[key]): return false
+		return true
+	if a is Array and b is Array:
+		if a.size()!=b.size(): return false
+		for i in a.size():
+			if not same(a[i],b[i]): return false
+		return true
+	return a==b
 func run():
+	create_timer(20).timeout.connect(func(): print("FAIL timeout");quit(1))
 	change_scene_to_file("res://main.tscn")
 	await frames(5)
 	game = current_scene
-	game.prefs.path = "/tmp/physics-settlement-prefs.cfg"
-	game.load_chapter(2)
-	game.stats.tick(73)
-	game.stats.event("locks",0)
-	game.stats.event("locks",1)
-	game.stats.death(1)
-	game.achievements.award("steady")
-	game.load_level(0)
-	game.transition(1)
-	await frames(40)
-	check(game.mode==game.Mode.PLAY and game.chapter==3,"ordinary chapter advances without settlement")
-	check(game.settlement.snapshot.is_empty() and game.settlement.stages.size()==1,"no partial-round summary or archive")
-	check(game.settlement.stages[0].facts.deaths==1,"per-level failures preserved across retry")
-	game.stats.tick(27)
-	game.stats.event("hooks",1)
-	game.transition(1)
-	await frames(40)
-	check(game.mode==game.Mode.PLAY and game.chapter==4,"next chapter also flows directly")
-	game.load_chapter(8)
-	game.stats.tick(20)
-	game.stats.event("waves",0)
-	game.stats.event("waves",1)
-	game.transition(1)
-	await frames(40)
-	check(game.mode==game.Mode.RESULT and game.chapter==8,"only final chapter opens round summary")
+	game.prefs.path = "/tmp/physics-full-campaign-prefs.cfg"
+	for n in range(1,9):
+		game.load_chapter(n)
+		if n==2:
+			game.stats.tick(73)
+			game.stats.event("locks",0)
+			game.stats.death(1)
+			game.achievements.award("steady")
+			game.load_level(0)
+		if n==3:
+			game.stats.tick(27)
+			game.stats.event("hooks",1)
+		if n==8:
+			check(not game.settlement.is_final(1),"entering chapter eight alone is not completion")
+			game.stats.tick(20)
+			game.stats.event("waves",0)
+			game.stats.event("waves",1)
+		game.transition(1)
+		await frames(40)
+		if n<8:
+			check(game.mode==game.Mode.PLAY and game.chapter==n+1,"chapter %d flows without summary"%n)
+			check(game.stats.journeys.is_empty(),"no early archive after chapter %d"%n)
+	check(game.mode==game.Mode.RESULT and game.settlement.completed_chapters==255,"all eight actual clears open summary")
 	var record: Dictionary = game.settlement.snapshot.duplicate(true)
-	check(record.facts.time>=120 and record.facts.deaths==1 and record.facts.hooks==1,"summary aggregates entire round rather than last chapter")
-	check(record.stages.size()==3 and record.stages[0].chapter==2 and record.stages[1].chapter==3,"per-level breakdown spans the round")
-	check(record.quote.contains("重新出发了 1 次") and record.quote.contains("双向奔赴"),"message based on complete journey facts")
-	check(record.awards.any(func(a): return a.id=="steady" and a.earned and a.fresh),"earlier chapter achievement survives retries and chapter changes")
-	check(record.awards.any(func(a): return a.id=="clear_8" and a.earned),"final completion achievement included")
+	check(record.stages.size()==8 and record.chapter_mask==255,"summary contains eight completed main chapters")
+	check(record.facts.time>=120 and record.facts.deaths==1 and record.facts.hooks==1,"full campaign effort aggregates across retries")
+	check(record.quote.contains("重新出发了 1 次") and record.quote.contains("双向奔赴"),"message uses full campaign facts")
+	check(record.awards.size()==36 and record.awards.any(func(a): return a.id=="steady" and a.earned and a.fresh),"all chapter awards and earlier unlocks retained")
+	check(record.awards.any(func(a): return a.id=="spikes" and a.hidden and a.title=="？？？"),"secret remains concealed")
 	var t: float = game.stats.total.time
 	await frames(120)
-	check(game.mode==game.Mode.RESULT and game.stats.total.time==t,"reading summary does not count time or auto continue")
-	game.settlement.show_page(1)
-	game.settlement.show_stages(0)
+	check(game.mode==game.Mode.RESULT and game.stats.total.time==t,"reading summary does not count time")
+	game.settlement.show_page(5)
+	game.settlement.show_stages(1)
 	game.settlement.show_page(0)
-	check(game.stats.journeys.size()==1,"tab and award page changes never duplicate archive")
-	game.stats.path = "/tmp/physics-settlement-test.cfg"
+	game.settlement.capture(1)
+	check(game.stats.journeys.size()==1,"pagination and duplicate capture cannot duplicate summary")
+	game.stats.path = "/tmp/physics-full-campaign-stats.cfg"
 	game.stats.save()
 	game.stats.load_local()
-	check(game.stats.journeys.size()==1 and game.stats.journeys[0].memory==record,"whole-round archive survives disk round trip")
+	check(game.stats.journeys.size()==1 and same(game.stats.journeys[0].memory,record),"complete summary survives disk round trip")
 	game.settlement.proceed()
-	check(game.mode==game.Mode.CHOICE,"round summary continues into existing shared keepsake")
 	game.settlement.proceed()
-	check(game.mode==game.Mode.CHOICE and game.settlement.journey.time==0,"double continue cannot replay ending; next round cleared")
+	check(game.mode==game.Mode.CHOICE and game.settlement.completed_chapters==0,"ending continues once and clears campaign completion")
 	game.title()
-	game.load_chapter(2)
-	game.achievements.award("steady")
-	check(game.settlement.earned.has("steady") and not game.settlement.firsts.has("steady"),"re-earned achievement distinguished from first unlock")
-	check(game.settlement.journey.time<1,"new round excludes previous lifetime totals")
-	game.title()
-	game.load_chapter(7)
+	game.load_chapter(8)
 	game.transition(1)
 	await frames(40)
-	check(game.chapter==8 and game.mode==game.Mode.PLAY,"chapter seven has no settlement")
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"chapter eight selected alone never opens summary")
+	game.title()
+	for n in range(4,9):
+		game.load_chapter(n)
+		game.transition(1)
+		await frames(40)
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"middle-to-end play does not count as full campaign")
+	game.title()
+	for n in 8:
+		game.load_chapter(1)
+		game.transition(1)
+		game.advance_after_clear(1)
+	check(game.settlement.completed_chapters==1,"eight repeated clears are only one distinct chapter")
+	game.load_chapter(8)
 	game.transition(1)
 	await frames(40)
-	var hidden = game.settlement.snapshot.awards.filter(func(a): return a.id=="spikes")[0]
-	check(hidden.hidden and hidden.title=="？？？","whole-round awards do not reveal secrets")
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"duplicate chapters cannot replace missing chapters")
+	game.title()
+	for n in range(1,5):
+		game.load_chapter(n)
+		game.transition(1)
+		game.advance_after_clear(1)
+	game.title()
+	for n in range(5,9):
+		game.load_chapter(n)
+		game.transition(1)
+		await frames(40)
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"completion cannot be assembled across separate rounds")
 	game.title()
 	game.load_chapter(1)
 	game.transition(0,1)
 	await frames(75)
-	check(game.mode==game.Mode.PLAY and game.chapter==1 and game.stats.journeys.size()==2,"death respawns without an extra summary")
+	check(game.settlement.completed_chapters==0 and game.mode==game.Mode.PLAY,"death and respawn never count as a clear")
 	game.title()
-	game.load_level(6)
-	game.transition(7)
-	await frames(40)
-	check(game.level==7 and game.mode==game.Mode.PLAY,"legacy campaign also flows between rooms")
+	game.load_level(7)
 	game.transition(8)
 	await frames(40)
-	check(game.mode==game.Mode.RESULT and game.settlement.snapshot.stages.size()==2,"legacy round settles only at its end")
-	check(game.settlement.snapshot.awards.is_empty(),"legacy has no invented achievements")
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"legacy completion never opens main campaign summary")
 	game.title()
 	game.start_custom(game.editor.SAMPLE.duplicate(true))
 	game.transition(1)
 	await frames(40)
-	check(game.mode==game.Mode.RESULT and game.settlement.snapshot.stages.size()==1,"single custom map is one complete round")
-	game.settlement.proceed()
-	check(game.mode!=game.Mode.RESULT,"custom round returns through original route")
-	var facts: Dictionary = game.stats.bag()
-	facts.time = 90
-	check(game.settlement.message(8,facts,0,2).contains("1 分 30 秒"),"neutral message uses actual elapsed time")
-	facts.waves = 3
-	facts.players[0].waves = 1
-	facts.players[1].waves = 2
-	check(game.settlement.message(8,facts,0,2).contains("双向奔赴"),"mutual giving requires both players")
-	facts.players[1].waves = 0
-	check(not game.settlement.message(8,facts,0,2).contains("双向奔赴"),"one player never counts as mutual participation")
-	game.stats.journey_history(0)
-	check(game.ui.buttons.size()==3,"whole-round memories can be browsed later")
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"custom map completion never opens campaign summary")
 	game.title()
-	quit(failures)
+	game.load_chapter(8)
+	game.settlement.capture(1)
+	game.settlement.open()
+	check(game.mode==game.Mode.PLAY and game.settlement.snapshot.is_empty(),"direct partial capture and open are guarded")
+	check(game.settlement.journey.time<1,"new round excludes previous lifetime totals")
+	game.stats.journey_history(0)
+	check(game.ui.buttons.size()==3,"full campaign memories remain accessible")
+	game.title()
+	print("Results: ",failures," failed")
+	quit(1 if failures>0 else 0)
