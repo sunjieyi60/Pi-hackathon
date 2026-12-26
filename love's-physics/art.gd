@@ -169,7 +169,7 @@ func _draw():
 			for board in game.distance_boards:
 				if board.rect==game.Maps.collider(p): active = board.active
 			if not active:
-				draw_distance_guide(rect,p[12],false)
+				draw_distance_guide(rect,p[12],false,p[14] if p.size()>14 else false)
 				continue
 		var warning := -1.0
 		for tile in game.collapsing:
@@ -190,7 +190,7 @@ func _draw():
 			Tiles.fill(self,p[6],rect,view,amount)
 		else:
 			draw_rect(rect,tint)
-		if p.size()>12 and p[12]>0: draw_distance_guide(rect,p[12],true)
+		if p.size()>12 and p[12]>0: draw_distance_guide(rect,p[12],true,p[14] if p.size()>14 else false)
 		if p.size()>10 and p[10]>0: Tiles.board_pattern(self,"collapse",rect)
 		if p.size()>12 and p[12]>0: Tiles.board_pattern(self,"distance",rect)
 		if p.size()>5 and p[4]: Tiles.arrows(self,game.Maps.collider(p),game.Maps.NORMALS[int(p[5]/90.0)])
@@ -341,12 +341,12 @@ func draw_rewards():
 			draw_polyline(PackedVector2Array([points[7],points[4],points[1]]),gold,3)
 			draw_line(points[2],points[6],Color.WHITE,3)
 
-func draw_distance_guide(rect: Rect2,threshold: float,active: bool):
+func draw_distance_guide(rect: Rect2,threshold: float,active: bool,disappear_far := false):
 	var c := Color("917123",0.85 if active else 0.25)
 	if not active:
 		draw_dashed_line(rect.position,Vector2(rect.end.x,rect.position.y),c,2,12)
 	var d: float = game.actors[0].position.distance_to(game.actors[1].position)
-	draw_string(game.ui.font,rect.position+Vector2(0,-16),"%.0f / %.0f px" % [d,threshold],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,23,c)
+	draw_string(game.ui.font,rect.position+Vector2(0,-16),"%.0f / %.0f px %s" % [d,threshold,"≤" if disappear_far else "≥"],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,23,c)
 
 func collapse_debris(rect: Rect2,progress: float,duration: float):
 	var elapsed := progress*duration

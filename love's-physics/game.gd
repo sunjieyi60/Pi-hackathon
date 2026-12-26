@@ -469,7 +469,7 @@ func load_level(n: int,death := false,story := false):
 		floor_body.add_child(shape)
 		world.add_child(floor_body)
 		if p.size()>12 and p[12]>0:
-			distance_boards.append({"body":floor_body,"rect":rect,"threshold":p[12],"active":false,"layer":floor_body.collision_layer})
+			distance_boards.append({"body":floor_body,"rect":rect,"threshold":p[12],"disappear_far":p[14] if p.size()>14 else false,"active":false,"layer":floor_body.collision_layer})
 			floor_body.collision_layer = 0
 		if p.size()>10 and p[10]>0:
 			collapsing.append({"body":floor_body,"rect":rect,"delay":p[10],"restore":p[11],"time":-1.0,"down":false,"fall_age":0.0,"once":p[13] if p.size()>13 else false,"team":team})
@@ -930,7 +930,7 @@ func update_distance_boards():
 	if actors.size()!=2: return
 	var separation: float = actors[0].position.distance_to(actors[1].position)
 	for board in distance_boards:
-		var requested: bool = separation>=board.threshold
+		var requested: bool = separation<=board.threshold if board.disappear_far else separation>=board.threshold
 		if not requested: board.active = false
 		elif not board.active and not board_obstructed(board): board.active = true
 		board.body.collision_layer = board.layer if board.active else 0
