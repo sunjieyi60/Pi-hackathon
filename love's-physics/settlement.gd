@@ -5,6 +5,7 @@ const INTERACTIONS := ["hands","locks","heads","head_jumps","hooks","reels","res
 var journey := {}
 var visited := {}
 var stages := []
+var completed_chapters := 0
 var earned := {}
 var firsts := {}
 var snapshot := {}
@@ -56,6 +57,7 @@ func reset_journey():
 	journey = game.stats.bag()
 	visited.clear()
 	stages.clear()
+	completed_chapters = 0
 	earned.clear()
 	firsts.clear()
 
@@ -64,11 +66,10 @@ func visit():
 	visited[game.stats.key] = {"chapter":game.chapter,"label":game.stats.level_label()}
 
 func is_final(destination: int) -> bool:
-	if game.editor.testing or destination==game.level: return false
-	if game.chapter: return game.chapter==8 and destination==1
-	return destination>game.LEVELS.size() if game.level else destination==1
+	return not game.editor.testing and game.chapter==8 and destination==1 and completed_chapters==255
 
 func remember_level():
+	if game.chapter in range(1,9): completed_chapters |= 1<<(game.chapter-1)
 	var total: int = game.data.get("gems",[]).size()
 	var gems := 0
 	for j in total:
@@ -76,6 +77,7 @@ func remember_level():
 	stages.append({"chapter":game.chapter,"label":game.stats.level_label(),"facts":game.stats.run.duplicate(true),"gems":gems,"gem_total":total})
 
 func capture(destination: int):
+	if not is_final(destination) or not snapshot.is_empty(): return
 	target = destination
 	var facts: Dictionary = journey.duplicate(true)
 	var total := 0
@@ -94,12 +96,12 @@ func capture(destination: int):
 		var hidden: bool = d.hint!="" and not got and not game.achievements.unlocked.has(id)
 		awards.append({"id":id,"title":"？？？" if hidden else d.title,"earned":got,"fresh":firsts.has(id),"hidden":hidden})
 	var id: String = game.stats.network_id+"_"+str(Time.get_ticks_usec())
-	snapshot = {"journey_id":id,"chapter":game.chapter,"label":"这一局 · 我们一起走过","facts":facts,"gems":gems,"gem_total":total,"awards":awards,"stages":stages.duplicate(true),"quote":message(8,facts,gems,total)}
+	snapshot = {"chapter_mask":completed_chapters,"journey_id":id,"chapter":game.chapter,"label":"这一局 · 我们一起走过","facts":facts,"gems":gems,"gem_total":total,"awards":awards,"stages":stages.duplicate(true),"quote":message(8,facts,gems,total)}
 	game.stats.remember_journey({"id":id,"at":Time.get_datetime_string_from_system(false,true),"memory":snapshot})
 	game.stats.flush()
 
 func open():
-	if snapshot.is_empty() or game.lan.is_guest(): return
+	if snapshot.is_empty() or snapshot.get("chapter_mask",0)!=255 or game.lan.is_guest(): return
 	show_page()
 	if game.lan.is_host(): reveal.rpc_id(game.lan.partner,game.lan.epoch,snapshot)
 
@@ -107,6 +109,7 @@ func open():
 func reveal(epoch: int,record: Dictionary):
 	if not game.lan.is_guest() or epoch!=game.lan.epoch or epoch==shown_epoch: return
 	if record.is_empty() or not record.has_all(["journey_id","stages","facts","chapter","awards","quote","label","gems","gem_total"]): return
+	if record.get("chapter_mask",0)!=255: return
 	shown_epoch = epoch
 	snapshot = record.duplicate(true)
 	game.stats.remember_journey({"id":snapshot.journey_id,"at":Time.get_datetime_string_from_system(false,true),"memory":snapshot})

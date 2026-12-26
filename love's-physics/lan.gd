@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 20 + Maps.VERSION*1000
+const VERSION := 20
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE

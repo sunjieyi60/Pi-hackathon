@@ -1092,9 +1092,12 @@ func advance_after_clear(target: int):
 	if level==0 and target==1:
 		if chapter:
 			if chapter<8: load_chapter(chapter+1)
-			else: album.finish()
+			else:
+				settlement.reset_journey()
+				album.finish()
 		elif editor.testing: editor.enter("试玩成功　·　已返回编辑器")
 		else:
+			settlement.reset_journey()
 			lan.return_to_maps()
 			if data.get("featured",false):
 				world.hide()
@@ -1103,6 +1106,7 @@ func advance_after_clear(target: int):
 				legacy_select()
 			else: editor.browse()
 	elif target > LEVELS.size():
+		settlement.reset_journey()
 		album.finish()
 		ui.panel.modulate.a = 0
 		ui.panel.create_tween().tween_property(ui.panel,"modulate:a",1.0,0.45)
