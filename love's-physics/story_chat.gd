@@ -104,7 +104,7 @@ func request(event: String,actor := 0):
 		if waiting.size()>=16: continue
 		var resolved := []
 		for line in scene.lines:
-			var who: int = line.speaker if line.speaker<2 else actor if line.speaker==2 else 1-actor
+			var who: int = line.speaker if line.speaker in [0,1,4] else actor if line.speaker==2 else 1-actor
 			resolved.append({"speaker":who,"text":line.text})
 		seen[scene.id] = age
 		participants[scene.id] = 0
@@ -175,8 +175,8 @@ func start(script: Array,pace := 2.4,id := ""):
 
 func render_line():
 	var who: int = lines[line_index].speaker
-	speaker.text = "小蓝" if who==0 else "小粉"
-	speaker.add_theme_color_override("font_color",game.BLUE.darkened(0.2) if who==0 else game.PINK.darkened(0.2))
+	speaker.text = "旁白" if who==4 else "小蓝" if who==0 else "小粉"
+	speaker.add_theme_color_override("font_color",Color("687362") if who==4 else game.BLUE.darkened(0.2) if who==0 else game.PINK.darkened(0.2))
 	words.text = lines[line_index].text
 
 @rpc("authority","call_remote","reliable")
@@ -184,7 +184,7 @@ func reveal(epoch: int,sequence: int,id: String,script: Array,pace: float):
 	if not game.lan.is_guest() or epoch!=game.lan.epoch or sequence<=received_serial: return
 	if script.is_empty() or script.size()>12 or not is_finite(pace) or pace<1 or pace>8: return
 	for line in script:
-		if not line is Dictionary or line.get("speaker") not in [0,1] or not line.get("text") is String or line.text.length()>80: return
+		if not line is Dictionary or line.get("speaker") not in [0,1,4] or not line.get("text") is String or line.text.length()>80: return
 	received_serial = sequence
 	seen[id] = age
 	start(script,pace,id)

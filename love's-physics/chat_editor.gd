@@ -26,7 +26,7 @@ func open(ed,t: Dictionary,is_new: bool):
 	placing = is_new
 	selected_line = 0
 	var panel = ed.make_modal()
-	ed.label(panel,"会话点",60,28,200,39)
+	ed.label(panel,"旁白编排" if draft.lines.all(func(line): return line.speaker==4) else "会话点",60,28,200,39)
 	ed.label(panel,"到点触发或交互触发，建议每组 2–4 句。",260,43,720,21)
 	name_field = LineEdit.new()
 	name_field.name = "ChatTitle"
@@ -147,7 +147,7 @@ func rebuild():
 		rows.add_child(row)
 		var speaker := OptionButton.new()
 		speaker.custom_minimum_size = Vector2(155,48)
-		for title in ["小蓝","小粉","触发者","另一人"]: speaker.add_item(title)
+		for title in ["小蓝","小粉","触发者","另一人","旁白"]: speaker.add_item(title)
 		speaker.select(draft.lines[i].speaker)
 		editor.style(speaker,22)
 		speaker.add_theme_stylebox_override("normal",editor.box(Color("edf0f4")))
@@ -207,12 +207,12 @@ func refresh_preview():
 		return
 	selected_line = clampi(selected_line,0,draft.lines.size()-1)
 	var line: Dictionary = draft.lines[selected_line]
-	preview.text = "预览 · "+["小蓝","小粉","触发者","另一人"][line.speaker]+"："+line.text
+	preview.text = "预览 · "+["小蓝","小粉","触发者","另一人","旁白"][line.speaker]+"："+line.text
 
 func add_line():
 	if draft.lines.size()>=12: return
 	var last: int = draft.lines[-1].speaker if not draft.lines.is_empty() else 1
-	draft.lines.append({"speaker":1-last if last<2 else 5-last,"text":""})
+	draft.lines.append({"speaker":4 if last==4 else 1-last if last<2 else 5-last,"text":""})
 	selected_line = draft.lines.size()-1
 	rebuild()
 

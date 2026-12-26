@@ -1,1 +1,717 @@
-{"bg":"fff2d8","floating":0,"height":2000,"items":[{"kind":"blue_spawn","x":628,"y":1380},{"kind":"pink_spawn","x":440,"y":1380},{"color":-1,"h":620,"kind":"block","paint":"594334","w":1260,"x":0,"y":1380},{"color":-1,"h":900,"kind":"block","paint":"594334","w":1290,"x":1260,"y":1100},{"kind":"checkpoint","x":2020,"y":1080},{"color":-1,"h":900,"kind":"block","paint":"594334","w":540,"x":3160,"y":1100},{"actions":[],"content":"站上平台当桥梁","dx":0,"dy":300,"kind":"lesson","radius":390,"roles":[],"rule":0,"text":"物体交互","who":-1,"x":2340,"y":630},{"actions":[5],"content":"","dx":0,"dy":450,"kind":"lesson","radius":390,"roles":[2],"rule":0,"text":"奉献","who":-1,"x":3580,"y":650},{"h":140,"kind":"block","paint":"594334","w":340,"x":1260,"y":960},{"actions":[2,2,2],"content":"小蓝先跳，脚下的小粉紧跟着跳，小粉到达最高点时小蓝刚好落到ta头上再跳一次","dx":200,"dy":160,"kind":"lesson","radius":300,"roles":[0,1,0],"rule":0,"text":"踩头跳","who":-1,"x":820,"y":1040},{"h":20,"kind":"platform","paint":"594334","w":340,"x":1600,"y":960},{"h":20,"kind":"block","paint":"594334","w":520,"x":1600,"y":1080},{"h":20,"kind":"block","paint":"594334","w":420,"x":2120,"y":1080},{"actions":[3,6,0,6],"content":"使用蹲下+交互（钩锁）键以举起物体，方向键＋交互以放下/扔出物体","dx":0,"dy":160,"kind":"lesson","radius":300,"roles":[2,2,2,2],"rule":0,"text":"举起&扔出物体","who":-1,"x":1640,"y":740},{"gravity":true,"h":120,"kind":"object","parts":[{"h":120,"kind":"block","paint":"12d3b3","w":80,"x":0,"y":0}],"passable":false,"pickable":true,"w":80,"x":1540,"y":840},{"h":460,"kind":"pink_skill","w":680,"x":2520,"y":640},{"h":460,"kind":"blue_skill","w":680,"x":2520,"y":640},{"distance":600,"h":20,"kind":"distance","paint":"12d3b3","w":460,"x":2620,"y":1120},{"gravity":true,"h":40,"kind":"object","parts":[{"h":40,"kind":"block","paint":"1242d3","w":280,"x":0,"y":0}],"passable":false,"pickable":true,"w":280,"x":2200,"y":980},{"h":20,"kind":"platform","paint":"594334","w":340,"x":3360,"y":560},{"actions":[4,6],"content":"把牵挂的ta拉上来！","dx":0,"dy":50,"kind":"lesson","radius":300,"roles":[2,2],"rule":0,"text":"坚定不移-收绳","who":-1,"x":3600,"y":340},{"h":840,"kind":"block","paint":"594334","w":120,"x":3700,"y":560},{"h":600,"kind":"block","paint":"594334","w":120,"x":3700,"y":1400},{"h":1560,"kind":"block","paint":"594334","w":40,"x":3960,"y":0},{"h":200,"kind":"block","paint":"594334","w":40,"x":3960,"y":1560},{"h":40,"kind":"block","paint":"594334","w":1000,"x":3820,"y":1960},{"h":1760,"kind":"block","paint":"594334","w":40,"x":4360,"y":0},{"h":20,"kind":"platform","paint":"594334","w":120,"x":4240,"y":1360},{"h":20,"kind":"platform","paint":"594334","w":120,"x":4000,"y":680},{"kind":"gem","x":4180,"y":220},{"flat":29,"h":80,"kind":"decor","rotation":270,"skin":"base_88","w":80,"x":4280,"y":1680},{"h":600,"kind":"platform","paint":"594334","rotation":270,"w":20,"x":4820,"y":1360},{"kind":"pink_goal","x":4520,"y":1360},{"color":1,"h":20,"kind":"platform","w":420,"x":4400,"y":1360},{"color":0,"fixed_power":true,"h":36,"kind":"spring","power":1680,"w":72,"x":4784,"y":1960},{"color":1,"h":200,"kind":"platform","rotation":270,"w":20,"x":4700,"y":1160},{"h":200,"kind":"platform","rotation":90,"w":20,"x":4800,"y":1160},{"h":200,"kind":"rules","rules":{"wave_force":225.0},"target":-1,"w":300,"x":4400,"y":1160},{"color":1,"h":20,"kind":"platform","w":160,"x":4400,"y":1740},{"color":1,"h":36,"kind":"spring","power":1390,"w":72,"x":4500,"y":1740},{"color":0,"h":420,"kind":"block","w":100,"x":5200,"y":1360},{"color":0,"h":120,"kind":"block","w":280,"x":5200,"y":1660},{"color":0,"h":420,"kind":"block","w":120,"x":5520,"y":1360},{"color":0,"h":100,"kind":"block","w":320,"x":5520,"y":1680},{"color":0,"h":420,"kind":"block","w":120,"x":5720,"y":1360},{"color":0,"h":140,"kind":"block","w":320,"x":5520,"y":1360},{"color":1,"h":260,"kind":"block","w":100,"x":5960,"y":1360},{"color":1,"h":100,"kind":"block","w":100,"x":6000,"y":1620},{"color":1,"h":100,"kind":"block","w":80,"x":6100,"y":1680},{"color":1,"h":100,"kind":"block","w":100,"x":6180,"y":1620},{"color":1,"h":280,"kind":"block","w":20,"x":6260,"y":1360},{"color":1,"h":260,"kind":"block","w":80,"x":6280,"y":1360},{"color":1,"h":420,"kind":"block","w":140,"x":6440,"y":1360},{"color":1,"h":80,"kind":"block","w":240,"x":6520,"y":1360},{"color":1,"h":60,"kind":"block","w":160,"x":6520,"y":1540},{"color":1,"h":100,"kind":"block","w":260,"x":6500,"y":1680},{"kind":"blue_goal","x":6890,"y":1340},{"h":20,"kind":"platform","w":320,"x":6680,"y":1340},{"h":20,"kind":"platform","w":160,"x":6560,"y":1340},{"color":1,"h":140,"kind":"platform","rotation":270,"w":20,"x":4700,"y":1020},{"h":140,"kind":"platform","rotation":90,"w":20,"x":4800,"y":1020},{"h":20,"kind":"block","w":420,"x":4400,"y":1000},{"acceleration":3000.0,"h":280,"kind":"boost","rotation":350.0,"targets":1,"w":220,"x":6780,"y":900},{"actions":[5],"content":"","dx":0,"dy":160,"kind":"lesson","radius":300,"roles":[1],"rule":0,"text":"奉献弹射","who":1,"x":4580,"y":1100},{"kind":"gem","x":6380,"y":740}],"theme":"story5","version":17,"width":7000}
+{
+	"bg": "fff2d8",
+	"floating": 0,
+	"height": 2000,
+	"items": [
+		{
+			"kind": "blue_spawn",
+			"x": 628,
+			"y": 1380
+		},
+		{
+			"kind": "pink_spawn",
+			"x": 440,
+			"y": 1380
+		},
+		{
+			"color": -1,
+			"h": 620,
+			"kind": "block",
+			"paint": "594334",
+			"w": 1260,
+			"x": 0,
+			"y": 1380
+		},
+		{
+			"color": -1,
+			"h": 900,
+			"kind": "block",
+			"paint": "594334",
+			"w": 1290,
+			"x": 1260,
+			"y": 1100
+		},
+		{
+			"kind": "checkpoint",
+			"x": 2020,
+			"y": 1080
+		},
+		{
+			"color": -1,
+			"h": 900,
+			"kind": "block",
+			"paint": "594334",
+			"w": 540,
+			"x": 3160,
+			"y": 1100
+		},
+		{
+			"actions": [],
+			"content": "站上平台当桥梁",
+			"dx": 0,
+			"dy": 300,
+			"kind": "lesson",
+			"radius": 390,
+			"roles": [],
+			"rule": 0,
+			"text": "物体交互",
+			"who": -1,
+			"x": 2340,
+			"y": 630
+		},
+		{
+			"actions": [
+				5
+			],
+			"content": "",
+			"dx": 0,
+			"dy": 450,
+			"kind": "lesson",
+			"radius": 390,
+			"roles": [
+				2
+			],
+			"rule": 0,
+			"text": "奉献",
+			"who": -1,
+			"x": 3580,
+			"y": 650
+		},
+		{
+			"h": 140,
+			"kind": "block",
+			"paint": "594334",
+			"w": 340,
+			"x": 1260,
+			"y": 960
+		},
+		{
+			"actions": [
+				2,
+				2,
+				2
+			],
+			"content": "小蓝先跳，脚下的小粉紧跟着跳，小粉到达最高点时小蓝刚好落到ta头上再跳一次",
+			"dx": 200,
+			"dy": 160,
+			"kind": "lesson",
+			"radius": 300,
+			"roles": [
+				0,
+				1,
+				0
+			],
+			"rule": 0,
+			"text": "踩头跳",
+			"who": -1,
+			"x": 820,
+			"y": 1040
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"paint": "594334",
+			"w": 340,
+			"x": 1600,
+			"y": 960
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "594334",
+			"w": 520,
+			"x": 1600,
+			"y": 1080
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"paint": "594334",
+			"w": 420,
+			"x": 2120,
+			"y": 1080
+		},
+		{
+			"actions": [
+				3,
+				6,
+				0,
+				6
+			],
+			"content": "使用蹲下+交互（钩锁）键以举起物体，方向键＋交互以放下/扔出物体",
+			"dx": 0,
+			"dy": 160,
+			"kind": "lesson",
+			"radius": 300,
+			"roles": [
+				2,
+				2,
+				2,
+				2
+			],
+			"rule": 0,
+			"text": "举起&扔出物体",
+			"who": -1,
+			"x": 1640,
+			"y": 740
+		},
+		{
+			"gravity": true,
+			"h": 120,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 120,
+					"kind": "block",
+					"paint": "12d3b3",
+					"w": 80,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 80,
+			"x": 1540,
+			"y": 840
+		},
+		{
+			"h": 460,
+			"kind": "pink_skill",
+			"w": 680,
+			"x": 2520,
+			"y": 640
+		},
+		{
+			"h": 460,
+			"kind": "blue_skill",
+			"w": 680,
+			"x": 2520,
+			"y": 640
+		},
+		{
+			"distance": 600,
+			"h": 20,
+			"kind": "distance",
+			"paint": "12d3b3",
+			"w": 460,
+			"x": 2620,
+			"y": 1120
+		},
+		{
+			"gravity": true,
+			"h": 40,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 40,
+					"kind": "block",
+					"paint": "1242d3",
+					"w": 280,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 280,
+			"x": 2200,
+			"y": 980
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"paint": "594334",
+			"w": 340,
+			"x": 3360,
+			"y": 560
+		},
+		{
+			"actions": [
+				4,
+				6
+			],
+			"content": "把牵挂的ta拉上来！",
+			"dx": 0,
+			"dy": 50,
+			"kind": "lesson",
+			"radius": 300,
+			"roles": [
+				2,
+				2
+			],
+			"rule": 0,
+			"text": "坚定不移-收绳",
+			"who": -1,
+			"x": 3600,
+			"y": 340
+		},
+		{
+			"h": 840,
+			"kind": "block",
+			"paint": "594334",
+			"w": 120,
+			"x": 3700,
+			"y": 560
+		},
+		{
+			"h": 600,
+			"kind": "block",
+			"paint": "594334",
+			"w": 120,
+			"x": 3700,
+			"y": 1400
+		},
+		{
+			"h": 1560,
+			"kind": "block",
+			"paint": "594334",
+			"w": 40,
+			"x": 3960,
+			"y": 0
+		},
+		{
+			"h": 200,
+			"kind": "block",
+			"paint": "594334",
+			"w": 40,
+			"x": 3960,
+			"y": 1560
+		},
+		{
+			"h": 40,
+			"kind": "block",
+			"paint": "594334",
+			"w": 1000,
+			"x": 3820,
+			"y": 1960
+		},
+		{
+			"h": 1760,
+			"kind": "block",
+			"paint": "594334",
+			"w": 40,
+			"x": 4360,
+			"y": 0
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"paint": "594334",
+			"w": 120,
+			"x": 4240,
+			"y": 1360
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"paint": "594334",
+			"w": 120,
+			"x": 4000,
+			"y": 680
+		},
+		{
+			"kind": "gem",
+			"x": 4180,
+			"y": 220
+		},
+		{
+			"flat": 29,
+			"h": 80,
+			"kind": "decor",
+			"rotation": 270,
+			"skin": "base_88",
+			"w": 80,
+			"x": 4280,
+			"y": 1680
+		},
+		{
+			"h": 600,
+			"kind": "platform",
+			"paint": "594334",
+			"rotation": 270,
+			"w": 20,
+			"x": 4820,
+			"y": 1360
+		},
+		{
+			"kind": "pink_goal",
+			"x": 4520,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 20,
+			"kind": "platform",
+			"w": 420,
+			"x": 4400,
+			"y": 1360
+		},
+		{
+			"color": 0,
+			"fixed_power": true,
+			"h": 36,
+			"kind": "spring",
+			"power": 1680,
+			"w": 72,
+			"x": 4784,
+			"y": 1960
+		},
+		{
+			"color": 1,
+			"h": 200,
+			"kind": "platform",
+			"rotation": 270,
+			"w": 20,
+			"x": 4700,
+			"y": 1160
+		},
+		{
+			"h": 200,
+			"kind": "platform",
+			"rotation": 90,
+			"w": 20,
+			"x": 4800,
+			"y": 1160
+		},
+		{
+			"h": 200,
+			"kind": "rules",
+			"rules": {
+				"wave_force": 225.0
+			},
+			"target": -1,
+			"w": 300,
+			"x": 4400,
+			"y": 1160
+		},
+		{
+			"color": 1,
+			"h": 20,
+			"kind": "platform",
+			"w": 160,
+			"x": 4400,
+			"y": 1740
+		},
+		{
+			"color": 1,
+			"h": 36,
+			"kind": "spring",
+			"power": 1390,
+			"w": 72,
+			"x": 4500,
+			"y": 1740
+		},
+		{
+			"color": 0,
+			"h": 420,
+			"kind": "block",
+			"w": 100,
+			"x": 5200,
+			"y": 1360
+		},
+		{
+			"color": 0,
+			"h": 120,
+			"kind": "block",
+			"w": 280,
+			"x": 5200,
+			"y": 1660
+		},
+		{
+			"color": 0,
+			"h": 420,
+			"kind": "block",
+			"w": 120,
+			"x": 5520,
+			"y": 1360
+		},
+		{
+			"color": 0,
+			"h": 100,
+			"kind": "block",
+			"w": 320,
+			"x": 5520,
+			"y": 1680
+		},
+		{
+			"color": 0,
+			"h": 420,
+			"kind": "block",
+			"w": 120,
+			"x": 5720,
+			"y": 1360
+		},
+		{
+			"color": 0,
+			"h": 140,
+			"kind": "block",
+			"w": 320,
+			"x": 5520,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 260,
+			"kind": "block",
+			"w": 100,
+			"x": 5960,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 100,
+			"kind": "block",
+			"w": 100,
+			"x": 6000,
+			"y": 1620
+		},
+		{
+			"color": 1,
+			"h": 100,
+			"kind": "block",
+			"w": 80,
+			"x": 6100,
+			"y": 1680
+		},
+		{
+			"color": 1,
+			"h": 100,
+			"kind": "block",
+			"w": 100,
+			"x": 6180,
+			"y": 1620
+		},
+		{
+			"color": 1,
+			"h": 280,
+			"kind": "block",
+			"w": 20,
+			"x": 6260,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 260,
+			"kind": "block",
+			"w": 80,
+			"x": 6280,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 420,
+			"kind": "block",
+			"w": 140,
+			"x": 6440,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 80,
+			"kind": "block",
+			"w": 240,
+			"x": 6520,
+			"y": 1360
+		},
+		{
+			"color": 1,
+			"h": 60,
+			"kind": "block",
+			"w": 160,
+			"x": 6520,
+			"y": 1540
+		},
+		{
+			"color": 1,
+			"h": 100,
+			"kind": "block",
+			"w": 260,
+			"x": 6500,
+			"y": 1680
+		},
+		{
+			"kind": "blue_goal",
+			"x": 6890,
+			"y": 1340
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 320,
+			"x": 6680,
+			"y": 1340
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 160,
+			"x": 6560,
+			"y": 1340
+		},
+		{
+			"color": 1,
+			"h": 140,
+			"kind": "platform",
+			"rotation": 270,
+			"w": 20,
+			"x": 4700,
+			"y": 1020
+		},
+		{
+			"h": 140,
+			"kind": "platform",
+			"rotation": 90,
+			"w": 20,
+			"x": 4800,
+			"y": 1020
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 420,
+			"x": 4400,
+			"y": 1000
+		},
+		{
+			"acceleration": 3000.0,
+			"h": 280,
+			"kind": "boost",
+			"rotation": 350.0,
+			"targets": 1,
+			"w": 220,
+			"x": 6780,
+			"y": 900
+		},
+		{
+			"actions": [
+				5
+			],
+			"content": "",
+			"dx": 0,
+			"dy": 160,
+			"kind": "lesson",
+			"radius": 300,
+			"roles": [
+				1
+			],
+			"rule": 0,
+			"text": "奉献弹射",
+			"who": 1,
+			"x": 4580,
+			"y": 1100
+		},
+		{
+			"kind": "gem",
+			"x": 6380,
+			"y": 740
+		},
+		{
+			"kind": "chat",
+			"id": "c05_start",
+			"title": "先商量好",
+			"x": 530,
+			"y": 1380,
+			"trigger": "point",
+			"scope": "near",
+			"radius": 300,
+			"who": 2,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 0,
+					"text": "还生气呢？"
+				},
+				{
+					"speaker": 1,
+					"text": "没有。"
+				},
+				{
+					"speaker": 0,
+					"text": "你一路都只回我“嗯”。"
+				},
+				{
+					"speaker": 1,
+					"text": "你先搬那块。我搭另一边。"
+				}
+			]
+		},
+		{
+			"kind": "chat",
+			"id": "c05_bridge",
+			"title": "把路搭过去",
+			"x": 2020,
+			"y": 1080,
+			"trigger": "checkpoint",
+			"scope": "map",
+			"radius": 260,
+			"who": -1,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 0,
+					"text": "刚才那块，我来搬就行。"
+				},
+				{
+					"speaker": 1,
+					"text": "你怎么什么都想一个人做。"
+				},
+				{
+					"speaker": 0,
+					"text": "想让你轻松点。"
+				},
+				{
+					"speaker": 1,
+					"text": "可我想跟你一起。又不是来等你通关的。"
+				}
+			]
+		},
+		{
+			"kind": "chat",
+			"id": "c05_send",
+			"title": "送你一程",
+			"x": 4580,
+			"y": 1160,
+			"trigger": "wave",
+			"scope": "map",
+			"radius": 260,
+			"who": -1,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 2,
+					"text": "过去了？"
+				},
+				{
+					"speaker": 3,
+					"text": "过去了。你怎么退那么远。"
+				},
+				{
+					"speaker": 2,
+					"text": "没事，你先往前走。"
+				},
+				{
+					"speaker": 3,
+					"text": "别又替我决定。我就在这儿等你。"
+				}
+			]
+		}
+	],
+	"theme": "story5",
+	"version": 17,
+	"width": 7000,
+	"narration": {
+		"title": "第五笔 · 反作用",
+		"pages": [
+			"这个世界连好意都有反作用。\n\n送出一分力，自己就往后退一分。看着喜欢的人飞向高处，很容易把那一点疼藏起来。",
+			"“你先走。”\n\n说这句话的人，觉得自己已经给出了全部。听见的人，却还站在原地：为什么我们的以后，总被你说成我一个人的前面？",
+			"这一段叫奉献。\n\n世界准备了可以搬动的东西。也许他们会用来垫高一个人，也许，他们终于肯一起搭一座桥。"
+		]
+	}
+}

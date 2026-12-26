@@ -34,7 +34,7 @@ static func decode(raw: Dictionary) -> Dictionary:
 		var speaker = line.get("speaker")
 		var text = line.get("text")
 		if not (speaker is int or speaker is float): return {}
-		if not is_finite(float(speaker)) or speaker!=floor(speaker) or int(speaker) not in [0,1,2,3]: return {}
+		if not is_finite(float(speaker)) or speaker!=floor(speaker) or int(speaker) not in [0,1,2,3,4]: return {}
 		if not text is String or text.strip_edges().is_empty() or text.length()>80 or "\n" in text: return {}
 		cleaned.append({"speaker":int(speaker),"text":text.strip_edges()})
 	return {"id":id,"title":title.strip_edges(),"trigger":trigger,"scope":"near" if trigger=="point" else "map" if trigger=="entry" else scope,"radius":int(radius),"who":int(who),"once":once,"cooldown":float(cooldown),"seconds":float(seconds),"lines":cleaned}

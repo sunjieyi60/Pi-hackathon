@@ -21,8 +21,8 @@ const RULES := {
 }
 const POWERS := [1250,1390,1630]
 
-static func encode(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "") -> String:
-	return JSON.stringify({"bg":bg,"floating":floating,"theme":scenery,"version":VERSION,"width":int(extent.x),"height":int(extent.y),"items":items})
+static func encode(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "",narration := {}) -> String:
+	return JSON.stringify({"narration":narration,"bg":bg,"floating":floating,"theme":scenery,"version":VERSION,"width":int(extent.x),"height":int(extent.y),"items":items})
 
 static func valid_paint(value) -> bool:
 	return value is String and (value=="" or (value.length()==6 and value.is_valid_hex_number(false) and Color.html_is_valid(value)))
@@ -172,7 +172,13 @@ static func decode(source: String,depth := 0) -> Dictionary:
 			if not items.has(t): return {"error":"同一位置的物件冲突，请检查地图"}
 			continue
 		items.append(t)
-	return {"items":items,"extent":extent,"theme":scenery,"floating":int(floating),"bg":bg}
+	var narration = doc.get("narration",{})
+	if not narration is Dictionary: return bad
+	if not narration.is_empty():
+		if not narration.get("title") is String or narration.title.length()>80 or not narration.get("pages") is Array or narration.pages.size()>12: return bad
+		for page in narration.pages:
+			if not page is String or page.strip_edges().is_empty() or page.length()>400: return bad
+	return {"narration":narration,"items":items,"extent":extent,"theme":scenery,"floating":int(floating),"bg":bg}
 
 static func normal(t: Dictionary) -> Vector2:
 	if t.kind=="boost": return Vector2.UP.rotated(deg_to_rad(float(t.get("rotation",0))))

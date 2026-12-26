@@ -1,5 +1,6 @@
 extends Control
 
+var narration := {}
 var chat_editor := preload("res://chat_editor.gd").new()
 const Maps = preload("res://map_format.gd")
 const PAPER := Color("faf9f6")
@@ -164,9 +165,12 @@ func _ready():
 		else:
 			b.add_theme_font_size_override("font_size",21)
 			b.size.y = 40
-			if i in [13,24]: b.size.x = 360
+			if i==13: b.size.x = 360
 			if i==18: b.text = "检查点"
 		buttons.append(b)
+	var narrator_button := button(self,"章节叙事",1704,512,176,func(): game.narration.edit(self))
+	narrator_button.size.y = 40
+	narrator_button.add_theme_font_size_override("font_size",21)
 	group_button = button(self,"组合物体",1704,466,176,group_selection)
 	group_button.size.y = 40
 	group_button.add_theme_font_size_override("font_size",22)
@@ -612,7 +616,7 @@ func story_list():
 	for i in 8:
 		var title := "%02d　%s" % [i+1,game.Campaign.NAMES[i]]
 		button(panel,title,60+470*(i%2),220+110*floori(i/2.0),446,func():
-			if Maps.encode(items,extent,scenery,floating,bg)!=saved:
+			if Maps.encode(items,extent,scenery,floating,bg,narration)!=saved:
 				confirm("打开主线副本将替换当前未保存的修改，继续吗？",load_story.bind(i+1))
 			else: load_story(i+1))
 	button(panel,"返回",60,718,235,close_modal)
@@ -623,7 +627,7 @@ func story_list():
 
 func apply_story(index: int,revert: bool):
 	if not revert and not validate_map(): return
-	var source := "" if revert else Maps.encode(items,extent,scenery,floating,bg)
+	var source := "" if revert else Maps.encode(items,extent,scenery,floating,bg,narration)
 	if not game.save_chapter(index,source):
 		say("未能保存主线修改，请检查地图格式、文件大小和写入权限。",true)
 		return
@@ -635,7 +639,7 @@ func load_story(index: int):
 	if doc.has("error"):
 		say(str(doc.error),true)
 		return
-	restore(doc.items,"主线 %02d %s" % [index,game.Campaign.NAMES[index-1]],doc.extent,doc.theme,doc.floating,doc.bg)
+	restore(doc.items,"主线 %02d %s" % [index,game.Campaign.NAMES[index-1]],doc.extent,doc.theme,doc.floating,doc.bg,doc.get("narration",{}))
 	file_name = ""
 	select_tool(0)
 	say("主线副本　·　普通保存到自制地图；「应用到主线」写回maps/ 中对应的主线 JSON。")
@@ -644,7 +648,7 @@ func ask_template():
 	open_list(true)
 
 func load_template(doc: Dictionary,title: String):
-	restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""))
+	restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""),doc.get("narration",{}))
 	file_name = ""
 	zoom = SCALE
 	pan = Vector2(0,maxf(0,(BOARD.size.y-extent.y*zoom)/2))
@@ -749,7 +753,7 @@ func new_map():
 	future.clear()
 	field.text = ""
 	file_name = ""
-	saved = Maps.encode(items,extent,scenery,floating,bg)
+	saved = Maps.encode(items,extent,scenery,floating,bg,narration)
 	select_tool(1)
 
 func make_modal() -> Control:
@@ -791,7 +795,7 @@ func save_map():
 	else: write_map(path,title)
 
 func write_map(path: String,title: String,as_template := false):
-	var source := Maps.encode(items,extent,scenery,floating,bg)
+	var source := Maps.encode(items,extent,scenery,floating,bg,narration)
 	if Maps.decode(source).has("error"):
 		say("超出地图数据限制，无法保存",true)
 		return
@@ -869,16 +873,17 @@ func open_list(templates := false):
 				return
 			close_modal()
 			hide()
-			game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg)
-		elif Maps.encode(items,extent,scenery,floating,bg)!=saved:
-			confirm("打开地图会替换当前未保存的修改，继续吗？",restore.bind(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg","")))
-		else: restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""))
+			game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg,doc.get("narration",{}))
+		elif Maps.encode(items,extent,scenery,floating,bg,narration)!=saved:
+			confirm("打开地图会替换当前未保存的修改，继续吗？",restore.bind(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""),doc.get("narration",{})))
+		else: restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""),doc.get("narration",{}))
 	list.item_activated.connect(func(_i): use_map.call())
 	button(panel,"返回",58,708,200,cancel)
 	button(panel,"模板文件夹" if templates else "地图文件夹",284,708,300,func(): OS.shell_open(ProjectSettings.globalize_path(folder)))
 	button(panel,"使用模板" if templates else "开始游戏" if in_browser else "打开",610,708,372,use_map,true)
 
-func restore(content: Array,title: String,new_size := Maps.DEFAULT_SIZE,new_theme := "",free_flags := 0,new_bg := ""):
+func restore(content: Array,title: String,new_size := Maps.DEFAULT_SIZE,new_theme := "",free_flags := 0,new_bg := "",new_narration := {}):
+	narration = new_narration.duplicate(true)
 	bg = new_bg
 	brush = ""
 	target_tint = -1
@@ -893,7 +898,7 @@ func restore(content: Array,title: String,new_size := Maps.DEFAULT_SIZE,new_them
 	fit_map()
 	close_modal()
 	items = content
-	saved = Maps.encode(items,extent,scenery,floating,bg)
+	saved = Maps.encode(items,extent,scenery,floating,bg,narration)
 	file_name = title
 	field.text = title
 	history.clear()
@@ -919,7 +924,7 @@ func play():
 	testing = true
 	game.chat.new_visit()
 	hide()
-	game.start_custom(items.duplicate(true),extent,scenery,false,floating,bg)
+	game.start_custom(items.duplicate(true),extent,scenery,false,floating,bg,narration)
 
 func set_extent(value: Vector2) -> bool:
 	if value.x<320 or value.y<240 or value.x>Maps.MAX_SIDE or value.y>Maps.MAX_SIDE: return false

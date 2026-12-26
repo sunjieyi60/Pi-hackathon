@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 25
+const VERSION := 27
 # Keep replay bounded even when the connection stalls (200 ms at 60 Hz).
 const MAX_REPLAY := 12
 const EDGE_ECHO := 3
@@ -160,13 +160,13 @@ func welcome():
 
 func round_source(n: int) -> Dictionary:
 	if n!=0: return {"source":""}
-	var source := Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating,game.custom.bg)
+	var source := Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating,game.custom.bg,game.custom.get("narration",{}))
 	var doc := Maps.decode(source)
 	if doc.has("error"): return {"error":"地图格式检查失败："+doc.error}
 	var error := Maps.check(doc.items,doc.floating)
 	if not error.is_empty(): return {"error":"地图可玩性检查失败："+error}
 	# Serialize the validated document so both peers load identical defaults.
-	return {"source":Maps.encode(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)}
+	return {"source":Maps.encode(doc.items,doc.extent,doc.theme,doc.floating,doc.bg,doc.narration)}
 
 func start_round(n: int):
 	if not is_host() or partner<=1: return
@@ -179,7 +179,7 @@ func start_round(n: int):
 	reset_controls()
 	loading = true
 	timeout = game.ready_timeout
-	begin.rpc_id(partner,epoch,n,game.mode==game.Mode.OPENING,payload.source,game.chapter,game.crystals)
+	begin.rpc_id(partner,epoch,n,false,payload.source,game.chapter,game.crystals)
 	game.achievements.receive.rpc_id(partner,epoch,game.achievements.unlocked.keys(),true)
 	game.stats.sync(true)
 
@@ -228,6 +228,7 @@ func begin(number: int,n: int,story: bool,source: String,chapter: int,mask: int)
 			return
 		if chapter in range(1,9):
 			game.custom = Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
+			game.custom.narration = doc.narration
 			game.custom.chapter = chapter
 			game.load_level(0,false,story)
 		else: game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg)

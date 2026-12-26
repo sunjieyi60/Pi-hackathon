@@ -27,7 +27,7 @@ func run():
 	game.prefs.path = "res://.godot/campaign_check.cfg"
 	check(not game.prefs.flags.select,"default locked")
 	game.select_level()
-	check(game.chapter==1 and game.mode==game.Mode.OPENING,"first opening")
+	check(game.chapter==1 and game.mode==game.Mode.PLAY,"first chapter starts directly")
 	game.title()
 	game.prefs.flags.select = true
 	game.select_level()

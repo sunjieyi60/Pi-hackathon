@@ -118,6 +118,7 @@ const Maps = preload('res://map_format.gd')
 var editor := preload('res://map_editor.gd').new()
 var custom := {}
 var settlement := preload("res://settlement.gd").new()
+var narration := preload("res://chapter_narration.gd").new()
 var chat := preload("res://story_chat.gd").new()
 var stats := preload("res://coop_stats.gd").new()
 var achievements := preload("res://achievements.gd").new()
@@ -196,6 +197,7 @@ func _ready():
 	add_child(album)
 	achievements.name = "Achievements"
 	chat.name = "StoryChat"
+	add_child(narration)
 	add_child(chat)
 	add_child(achievements)
 	stats.name = "CoopStats"
@@ -290,6 +292,7 @@ func _process(dt):
 		a.offer = move_toward(a.offer,goal,dt*2.3)
 
 func title():
+	narration.root.hide()
 	chat.new_visit()
 	audio.stop_gameplay()
 	stats.leave()
@@ -302,6 +305,7 @@ func title():
 	lan.close()
 	editor.hide()
 	album.completed.clear()
+	narration.root.hide()
 	mode = Mode.TITLE
 	if world:
 		world.free()
@@ -350,6 +354,7 @@ func chapter_data(n: int) -> Dictionary:
 	var problem := Maps.check(doc.items,doc.floating)
 	if problem!="": return {"error":"第 %02d 关："%n+problem}
 	var result := Maps.build(doc.items,doc.extent,"story"+str(n),doc.floating,doc.bg)
+	result.narration = doc.narration
 	result.chapter = n
 	result.local_edit = true
 	return result
@@ -496,8 +501,9 @@ func play_relay():
 func play_valley():
 	start_custom(Valley.build(),Valley.SIZE,"valley",true)
 
-func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",featured := false,floating := 0,bg := ""):
+func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",featured := false,floating := 0,bg := "",opening_narration := {}):
 	custom = Maps.build(items,extent,scenery,floating,bg)
+	custom.narration = opening_narration.duplicate(true)
 	custom.featured = featured
 	load_level(0)
 
@@ -556,11 +562,8 @@ func load_level(n: int,death := false,story := false):
 	cargo.setup(self)
 	soundtrack.reset_scene()
 	follow()
-	if (chapter==1 or n==1) and story:
-		mode = Mode.OPENING
-		show_keys = false
-		opening.start()
 	lan.start_round(n)
+	if checkpoint==Vector2.ZERO: narration.begin(data.get("narration",{}))
 
 func make_land(p: Array) -> StaticBody2D:
 	var floor_body := StaticBody2D.new()
@@ -623,6 +626,10 @@ func at_goal(i: int) -> bool:
 
 func transition(target: int,fallen := 0):
 	if mode!=Mode.PLAY: return
+	if target!=level and chapter==6 and data.get("chats",[]).any(func(scene): return scene.id=="c06_together"):
+		chat.scan_points()
+		if chat.active_id=="c06_together" or chat.waiting.any(func(scene): return scene.id=="c06_together"):
+			return
 	if target!=level:
 		achievements.finish()
 		stats.finish()

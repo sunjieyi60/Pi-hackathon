@@ -1,1 +1,471 @@
-{"bg":"edeedc","floating":0,"height":2000,"items":[{"kind":"blue_spawn","x":3710,"y":1380},{"kind":"pink_spawn","x":252,"y":1380},{"h":620,"kind":"block","w":400,"x":2760,"y":1380},{"h":620,"kind":"block","w":420,"x":920,"y":1380},{"h":1060,"kind":"no_pink","w":220,"x":1340,"y":820},{"h":540,"kind":"no_blue","w":650,"x":2110,"y":1320},{"h":20,"kind":"platform","w":220,"x":1340,"y":1240},{"h":132,"kind":"platform","rotation":270,"w":20,"x":1340,"y":1248},{"h":20,"kind":"platform","w":700,"x":220,"y":1380},{"h":20,"kind":"platform","w":780,"x":3160,"y":1380},{"acceleration":50000.0,"h":500,"kind":"boost","rotation":0.0,"targets":4,"w":350,"x":1340,"y":740},{"h":120,"kind":"block","w":1420,"x":1340,"y":1880},{"kind":"goal","x":1820,"y":1880},{"gravity":true,"h":40,"kind":"object","parts":[{"h":40,"kind":"block","paint":"36c622","w":280,"x":0,"y":0}],"passable":false,"pickable":true,"w":280,"x":440,"y":1300},{"h":20,"kind":"platform","w":400,"x":2360,"y":1380},{"acceleration":50000.0,"h":240,"kind":"boost","rotation":0.0,"targets":4,"w":720,"x":2000,"y":920},{"h":20,"kind":"platform","rotation":180,"w":660,"x":900,"y":560},{"gravity":true,"h":140,"kind":"object","parts":[{"h":140,"kind":"block","paint":"eed00d","w":60,"x":0,"y":0}],"passable":false,"pickable":true,"w":60,"x":3240,"y":1220},{"h":860,"kind":"block","w":20,"x":200,"y":540},{"h":32,"kind":"block","w":680,"x":220,"y":540},{"h":948,"kind":"block","w":20,"x":3920,"y":440},{"h":20,"kind":"block","w":1040,"x":2880,"y":440},{"gravity":true,"h":260,"kind":"object","parts":[{"h":260,"kind":"block","paint":"e6a816","w":40,"x":0,"y":0}],"passable":false,"pickable":true,"w":40,"x":3880,"y":1120},{"gravity":true,"h":56,"kind":"object","parts":[{"h":20,"kind":"block","paint":"f9e513","w":80,"x":0,"y":36},{"color":1,"fixed_power":true,"h":36,"kind":"spring","power":1200,"w":72,"x":36,"y":36}],"passable":false,"pickable":true,"w":80,"x":3580,"y":1324},{"gravity":true,"h":160,"kind":"object","parts":[{"h":160,"kind":"block","paint":"f9e513","w":120,"x":0,"y":0}],"passable":false,"pickable":true,"w":120,"x":3380,"y":1220},{"gravity":true,"h":40,"kind":"object","parts":[{"h":40,"kind":"block","paint":"0dc402","w":280,"x":0,"y":0}],"passable":false,"pickable":true,"w":280,"x":320,"y":1160},{"gravity":true,"h":40,"kind":"object","parts":[{"h":40,"kind":"block","paint":"35f913","w":240,"x":0,"y":0}],"passable":false,"pickable":true,"w":240,"x":440,"y":1000},{"gravity":true,"h":40,"kind":"object","parts":[{"h":40,"kind":"block","paint":"90ed09","w":240,"x":0,"y":0}],"passable":false,"pickable":true,"w":240,"x":680,"y":1080},{"h":32,"kind":"block","w":780,"x":3160,"y":1388},{"h":40,"kind":"block","w":700,"x":220,"y":1380},{"h":20,"kind":"block","w":20,"x":200,"y":1400}],"theme":"story6","version":17,"width":7000}
+{
+	"bg": "edeedc",
+	"floating": 0,
+	"height": 2000,
+	"items": [
+		{
+			"kind": "blue_spawn",
+			"x": 3710,
+			"y": 1380
+		},
+		{
+			"kind": "pink_spawn",
+			"x": 252,
+			"y": 1380
+		},
+		{
+			"h": 620,
+			"kind": "block",
+			"w": 400,
+			"x": 2760,
+			"y": 1380
+		},
+		{
+			"h": 620,
+			"kind": "block",
+			"w": 420,
+			"x": 920,
+			"y": 1380
+		},
+		{
+			"h": 1060,
+			"kind": "no_pink",
+			"w": 220,
+			"x": 1340,
+			"y": 820
+		},
+		{
+			"h": 540,
+			"kind": "no_blue",
+			"w": 650,
+			"x": 2110,
+			"y": 1320
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 220,
+			"x": 1340,
+			"y": 1240
+		},
+		{
+			"h": 132,
+			"kind": "platform",
+			"rotation": 270,
+			"w": 20,
+			"x": 1340,
+			"y": 1248
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 700,
+			"x": 220,
+			"y": 1380
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 780,
+			"x": 3160,
+			"y": 1380
+		},
+		{
+			"acceleration": 50000.0,
+			"h": 500,
+			"kind": "boost",
+			"rotation": 0.0,
+			"targets": 4,
+			"w": 350,
+			"x": 1340,
+			"y": 740
+		},
+		{
+			"h": 120,
+			"kind": "block",
+			"w": 1420,
+			"x": 1340,
+			"y": 1880
+		},
+		{
+			"kind": "goal",
+			"x": 1820,
+			"y": 1880
+		},
+		{
+			"gravity": true,
+			"h": 40,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 40,
+					"kind": "block",
+					"paint": "36c622",
+					"w": 280,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 280,
+			"x": 440,
+			"y": 1300
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"w": 400,
+			"x": 2360,
+			"y": 1380
+		},
+		{
+			"acceleration": 50000.0,
+			"h": 240,
+			"kind": "boost",
+			"rotation": 0.0,
+			"targets": 4,
+			"w": 720,
+			"x": 2000,
+			"y": 920
+		},
+		{
+			"h": 20,
+			"kind": "platform",
+			"rotation": 180,
+			"w": 660,
+			"x": 900,
+			"y": 560
+		},
+		{
+			"gravity": true,
+			"h": 140,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 140,
+					"kind": "block",
+					"paint": "eed00d",
+					"w": 60,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 60,
+			"x": 3240,
+			"y": 1220
+		},
+		{
+			"h": 860,
+			"kind": "block",
+			"w": 20,
+			"x": 200,
+			"y": 540
+		},
+		{
+			"h": 32,
+			"kind": "block",
+			"w": 680,
+			"x": 220,
+			"y": 540
+		},
+		{
+			"h": 948,
+			"kind": "block",
+			"w": 20,
+			"x": 3920,
+			"y": 440
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 1040,
+			"x": 2880,
+			"y": 440
+		},
+		{
+			"gravity": true,
+			"h": 260,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 260,
+					"kind": "block",
+					"paint": "e6a816",
+					"w": 40,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 40,
+			"x": 3880,
+			"y": 1120
+		},
+		{
+			"gravity": true,
+			"h": 56,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 20,
+					"kind": "block",
+					"paint": "f9e513",
+					"w": 80,
+					"x": 0,
+					"y": 36
+				},
+				{
+					"color": 1,
+					"fixed_power": true,
+					"h": 36,
+					"kind": "spring",
+					"power": 1200,
+					"w": 72,
+					"x": 36,
+					"y": 36
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 80,
+			"x": 3580,
+			"y": 1324
+		},
+		{
+			"gravity": true,
+			"h": 160,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 160,
+					"kind": "block",
+					"paint": "f9e513",
+					"w": 120,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 120,
+			"x": 3380,
+			"y": 1220
+		},
+		{
+			"gravity": true,
+			"h": 40,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 40,
+					"kind": "block",
+					"paint": "0dc402",
+					"w": 280,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 280,
+			"x": 320,
+			"y": 1160
+		},
+		{
+			"gravity": true,
+			"h": 40,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 40,
+					"kind": "block",
+					"paint": "35f913",
+					"w": 240,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 240,
+			"x": 440,
+			"y": 1000
+		},
+		{
+			"gravity": true,
+			"h": 40,
+			"kind": "object",
+			"parts": [
+				{
+					"h": 40,
+					"kind": "block",
+					"paint": "90ed09",
+					"w": 240,
+					"x": 0,
+					"y": 0
+				}
+			],
+			"passable": false,
+			"pickable": true,
+			"w": 240,
+			"x": 680,
+			"y": 1080
+		},
+		{
+			"h": 32,
+			"kind": "block",
+			"w": 780,
+			"x": 3160,
+			"y": 1388
+		},
+		{
+			"h": 40,
+			"kind": "block",
+			"w": 700,
+			"x": 220,
+			"y": 1380
+		},
+		{
+			"h": 20,
+			"kind": "block",
+			"w": 20,
+			"x": 200,
+			"y": 1400
+		},
+		{
+			"kind": "chat",
+			"id": "c06_start",
+			"title": "你那边是什么样",
+			"x": 2000,
+			"y": 1380,
+			"trigger": "entry",
+			"scope": "map",
+			"radius": 260,
+			"who": -1,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 1,
+					"text": "……你还在吗？"
+				},
+				{
+					"speaker": 0,
+					"text": "在。又给分开了。"
+				},
+				{
+					"speaker": 1,
+					"text": "我刚才话说重了。"
+				},
+				{
+					"speaker": 0,
+					"text": "没有。我听进去了。你那边怎么样？"
+				}
+			]
+		},
+		{
+			"kind": "chat",
+			"id": "c06_pink_path",
+			"title": "这条路不让我过",
+			"x": 1210,
+			"y": 1360,
+			"trigger": "point",
+			"scope": "near",
+			"radius": 220,
+			"who": 1,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 1,
+					"text": "这边拦着我，你那条路我走不了。"
+				},
+				{
+					"speaker": 0,
+					"text": "我还一直跟你说跟上我。"
+				},
+				{
+					"speaker": 1,
+					"text": "你总是走两步又回头，我都不知道该不该追。"
+				},
+				{
+					"speaker": 0,
+					"text": "……原来你也会这么想。"
+				}
+			]
+		},
+		{
+			"kind": "chat",
+			"id": "c06_together",
+			"title": "总算到一块了",
+			"x": 1820,
+			"y": 1810,
+			"trigger": "point",
+			"scope": "near",
+			"radius": 320,
+			"who": 2,
+			"once": true,
+			"cooldown": 20.0,
+			"seconds": 2.4,
+			"lines": [
+				{
+					"speaker": 0,
+					"text": "你刚才问，该不该追。"
+				},
+				{
+					"speaker": 1,
+					"text": "嗯。"
+				},
+				{
+					"speaker": 0,
+					"text": "该。我老回头，就是想看你有没有跟来。"
+				},
+				{
+					"speaker": 1,
+					"text": "那你倒是说啊。"
+				},
+				{
+					"speaker": 0,
+					"text": "怕说了，你连朋友都不想跟我做。"
+				},
+				{
+					"speaker": 1,
+					"text": "我那条没等到回复的消息，问的是什么？"
+				},
+				{
+					"speaker": 0,
+					"text": "“下次能不能就我们两个。”"
+				},
+				{
+					"speaker": 1,
+					"text": "所以呢？还要有个悬崖，你才肯牵我？"
+				},
+				{
+					"speaker": 0,
+					"text": "不用了。我爱你。"
+				},
+				{
+					"speaker": 1,
+					"text": "……我也是。你怎么才说。"
+				}
+			]
+		}
+	],
+	"theme": "story6",
+	"version": 17,
+	"width": 7000,
+	"narration": {
+		"title": "最后一笔 · 请把话说完",
+		"pages": [
+			"最后一段，世界没有再把他们放在一起。\n\n同样一块颜色，一个人能过去，另一个人不能。同一句“跟上来”，在两边听起来，也完全不同。",
+			"他们一路收下的东西，都有了重量。\n\n牵过的手，等过的那几秒，松开绳子后的一声回应，还有那个人偏偏不肯独自走掉的背影。",
+			"门上只剩最后一笔。它叫理解。\n\n这一次，不必抢着给答案。让那个人说完。也给自己一个机会，把删掉的半句接回去。"
+		]
+	}
+}
