@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 15
+const VERSION := 17
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
@@ -308,7 +308,7 @@ func _physics_process(_dt):
 	if game.mode not in [game.Mode.PLAY,game.Mode.FADE,game.Mode.PAUSE]: return
 	var state := [game.helper,game.holder,game.swinger,game.rope_length,game.linked_time,
 		game.goal_ready,PackedFloat32Array(game.spring_timers),game.art.fades,game.ui.veil.color.a,
-		game.mode==game.Mode.FADE,game.original_rope,game.checkpoint,game.crystals,game.touches.duplicate(),game.fixed_anchor,game.ropes.duplicate(true),game.dying,game.death_time,game.collapsing.map(func(t): return [t.down,t.time])]
+		game.mode==game.Mode.FADE,game.original_rope,game.checkpoint,game.crystals,game.touches.duplicate(),game.fixed_anchor,game.ropes.duplicate(true),game.dying,game.death_time,game.collapsing.map(func(t): return [t.down,t.time,t.fall_age]),game.distance_boards.map(func(t): return t.active)]
 	snapshot.rpc_id(partner,epoch,frame,state,game.actors[0].pose_packet(),game.actors[1].pose_packet())
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -338,9 +338,11 @@ func apply_sample(state: Array,blue: Array,pink: Array,steps: int):
 	game.ropes = state[15]
 	game.dying = state[16]
 	game.death_time = state[17]
+	for i in mini(game.distance_boards.size(),state[19].size()): game.distance_boards[i].active = state[19][i]
 	for i in mini(game.collapsing.size(),state[18].size()):
 		game.collapsing[i].down = state[18][i][0]
 		game.collapsing[i].time = state[18][i][1]
+		game.collapsing[i].fall_age = state[18][i][2]
 	for a in game.actors: a.visible = not game.dying
 	game.linked_time = state[4]
 	game.goal_ready = state[5]

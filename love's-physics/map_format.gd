@@ -1,18 +1,18 @@
 extends RefCounted
 
-const VERSION := 12
+const VERSION := 14
 const EXTRAS := ["gem","anchor","lesson"]
 const ZONES := ["boost","no_pink","no_blue","pink_skill","blue_skill"]
-const PAINT := ["collapse","block","platform","spring","spike","background"]
+const PAINT := ["distance","collapse","block","platform","spring","spike","background"]
 const TARGETS := ["block","platform","spring","spike"]
 const LIMIT := 65536
 const DEFAULT_SIZE := Vector2(1920,1080)
 const MAX_SIDE := 65536
-const KINDS := ["block","blue_spawn","pink_spawn","goal","blue_goal","pink_goal","spring","spike","platform","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","checkpoint","gem","anchor","lesson","collapse"]
+const KINDS := ["block","blue_spawn","pink_spawn","goal","blue_goal","pink_goal","spring","spike","platform","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","checkpoint","gem","anchor","lesson","collapse","distance"]
 const ART := ["decor","background"]
-const TERRAIN := ["block","platform","collapse"]
+const TERRAIN := ["block","platform","collapse","distance"]
 const NORMALS := [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]
-const NAMES := ["砖块","小蓝起点","小粉起点","共同终点","小蓝终点","小粉终点","弹簧","尖刺","平台","装饰","背景","BOOST","NO PINK","NO BLUE","PINK SKILL","BLUE SKILL","检查点","水晶之心","场景锚点","教学提示","坍塌板"]
+const NAMES := ["砖块","小蓝起点","小粉起点","共同终点","小蓝终点","小粉终点","弹簧","尖刺","平台","装饰","背景","BOOST","NO PINK","NO BLUE","PINK SKILL","BLUE SKILL","检查点","水晶之心","场景锚点","教学提示","坍塌板","距离板"]
 const POWERS := [1250,1390,1630]
 
 static func encode(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "") -> String:
@@ -29,7 +29,7 @@ static func decode(source: String) -> Dictionary:
 	var bad := {"error":"文件损坏、版本不支持或地图数据越界"}
 	if source.length()>LIMIT or source.to_utf8_buffer().size()>LIMIT: return bad
 	var doc = JSON.parse_string(source)
-	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,VERSION] or not doc.get("items") is Array: return bad
+	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,VERSION] or not doc.get("items") is Array: return bad
 	if doc.items.size()>256: return bad
 	var extent := DEFAULT_SIZE
 	if doc.version>=2:
@@ -49,7 +49,14 @@ static func decode(source: String) -> Dictionary:
 		var t := {"kind":raw.kind,"x":int(raw.x),"y":int(raw.y)}
 		var skin = raw.get("skin","")
 		if not skin is String or skin.length()>48 or (skin!="" and not skin.is_valid_ascii_identifier()): return bad
+		if t.kind=="distance":
+			var threshold = raw.get("distance",500)
+			if not number(threshold) or threshold<1 or threshold>MAX_SIDE: return bad
+			t.distance = int(threshold)
 		if t.kind=="collapse":
+			var once = raw.get("one_shot",false)
+			if not once is bool: return bad
+			if once: t.one_shot = true
 			for key in ["fall_delay","restore_delay"]:
 				var delay = raw.get(key,1 if key=="fall_delay" else 3)
 				if not (delay is float or delay is int) or not is_finite(delay) or delay<0.1 or delay>120: return bad
@@ -137,7 +144,7 @@ static func bounds(t: Dictionary) -> Rect2:
 	match t.kind:
 		"gem","anchor","lesson": return Rect2(t.x-28,t.y-28,56,56)
 		"checkpoint": return Rect2(t.x-80,t.y-120,160,120)
-		"block","platform","collapse","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill": return Rect2(t.x,t.y,t.w,t.h)
+		"block","platform","collapse","distance","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill": return Rect2(t.x,t.y,t.w,t.h)
 		"spring","spike":
 			var n := normal(t)
 			var height: float = t.get("h",36)
@@ -156,7 +163,7 @@ static func collider(p: Array) -> Rect2:
 	return strip(r,p[5]) if p.size()>4 and p[4] else r
 
 static func terrain(t: Dictionary) -> Array:
-	return [t.x,t.x+t.w,t.y,t.h,t.kind=="platform",t.get("rotation",0),t.get("skin",""),t.get("color",-1),t.get("paint",""),t.get("flat",0),t.get("fall_delay",0.0),t.get("restore_delay",3.0)]
+	return [t.x,t.x+t.w,t.y,t.h,t.kind=="platform",t.get("rotation",0),t.get("skin",""),t.get("color",-1),t.get("paint",""),t.get("flat",0),t.get("fall_delay",0.0),t.get("restore_delay",3.0),t.get("distance",0),t.get("one_shot",false)]
 
 static func free_placement(kind: String,mask: int) -> bool:
 	var flag := 1 if kind.ends_with("_spawn") else 2 if kind in ["spring","spike"] else 4 if kind.ends_with("goal") else 0
@@ -226,7 +233,7 @@ static func build(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 
 		if t.kind in ["spring","spike"] and t.has("paint"): data.paints[pos]=t.paint
 		if t.has("skin") and t.kind not in TERRAIN and t.kind not in ART: data.skins[pos]=t.skin
 		match t.kind:
-			"block","platform","collapse": data.land.append(terrain(t))
+			"block","platform","collapse","distance": data.land.append(terrain(t))
 			"blue_spawn","pink_spawn": data.spawn[int(t.kind=="pink_spawn")] = pos
 			"goal": data.goal = pos
 			"blue_goal","pink_goal":

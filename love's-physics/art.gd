@@ -160,8 +160,25 @@ func _draw():
 		if not rect.grow(60).intersects(view): continue
 		var missing := false
 		for tile in game.collapsing:
-			if tile.rect==game.Maps.collider(p) and tile.down: missing = true
+			if tile.rect==game.Maps.collider(p) and tile.down:
+				missing = true
+				draw_collapsed_board(rect,p,tile)
 		if missing: continue
+		if p.size()>12 and p[12]>0:
+			var active := false
+			for board in game.distance_boards:
+				if board.rect==game.Maps.collider(p): active = board.active
+			if not active:
+				draw_distance_guide(rect,p[12],false)
+				continue
+		var warning := -1.0
+		for tile in game.collapsing:
+			if tile.rect==game.Maps.collider(p) and not tile.down and tile.time>=0:
+				warning = clampf(1.0-tile.time/tile.delay,0,1)
+		if warning>=0:
+			var elapsed: float = warning*p[10]
+			var shake := Vector2(sin(elapsed*69)*(0.7+2.4*warning),sin(elapsed*91)*warning*1.2)
+			draw_set_transform(shake)
 		var amount: int = p[9] if p.size()>9 else 0
 		var tint: Color = [game.BLUE,game.PINK,Color("444854")][p[7]] if p.size()>7 else Color("444854")
 		if p.size()>8 and p[8]!="": tint=Color(p[8])
@@ -173,12 +190,13 @@ func _draw():
 			Tiles.fill(self,p[6],rect,view,amount)
 		else:
 			draw_rect(rect,tint)
-		if p.size()>10 and p[10]>0:
-			var center := rect.get_center()
-			draw_polyline(PackedVector2Array([Vector2(center.x-18,rect.position.y),Vector2(center.x,rect.position.y+12),Vector2(center.x-8,rect.position.y+22),Vector2(center.x+14,minf(rect.end.y,rect.position.y+34))]),Color("d8d2b3"),3,true)
+		if p.size()>12 and p[12]>0: draw_distance_guide(rect,p[12],true)
+		if p.size()>10 and p[10]>0: Tiles.board_pattern(self,"collapse",rect)
+		if p.size()>12 and p[12]>0: Tiles.board_pattern(self,"distance",rect)
 		if p.size()>5 and p[4]: Tiles.arrows(self,game.Maps.collider(p),game.Maps.NORMALS[int(p[5]/90.0)])
-		if false:
-			team_mark(Vector2(rect.get_center().x,rect.position.y-12),p[7])
+		if warning>=0:
+			draw_set_transform(Vector2.ZERO)
+			collapse_debris(rect,warning,float(p[10]))
 	for t in game.data.get("zones",[]):
 		if view.intersects(game.Maps.bounds(t)): game.Zones.draw(self,t,game.ui.font,game.checkpoint,story in range(1,7))
 		if t.kind=="checkpoint":
@@ -322,3 +340,43 @@ func draw_rewards():
 			draw_polyline(points,ink,4,true)
 			draw_polyline(PackedVector2Array([points[7],points[4],points[1]]),gold,3)
 			draw_line(points[2],points[6],Color.WHITE,3)
+
+func draw_distance_guide(rect: Rect2,threshold: float,active: bool):
+	var c := Color("917123",0.85 if active else 0.25)
+	if not active:
+		draw_dashed_line(rect.position,Vector2(rect.end.x,rect.position.y),c,2,12)
+	var d: float = game.actors[0].position.distance_to(game.actors[1].position)
+	draw_string(game.ui.font,rect.position+Vector2(0,-16),"%.0f / %.0f px" % [d,threshold],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,23,c)
+
+func collapse_debris(rect: Rect2,progress: float,duration: float):
+	var elapsed := progress*duration
+	var count := clampi(ceili(rect.size.x/55),3,18)
+	# Falling chips are derived from the countdown, so pausing freezes the warning.
+	for i in count:
+		var age := fposmod(elapsed+i*0.071,0.55)
+		if age>elapsed: continue
+		var x := rect.position.x+(i+0.5)/count*rect.size.x
+		var drift := sin(float(i)*2.7)*age*19
+		var pos := Vector2(x+drift,rect.end.y+4+160*age*age)
+		var size := lerpf(2,4,progress)
+		draw_set_transform(pos,age*(i%3-1)*4)
+		draw_rect(Rect2(Vector2.ONE*(-size/2),Vector2(size,size)),Color("b7a77b",(1-age/0.55)*(0.6+0.4*progress)))
+	draw_set_transform(Vector2.ZERO)
+	draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color("e3bb66",0.3+0.5*progress),2+progress*2)
+
+func draw_collapsed_board(rect: Rect2,p: Array,tile: Dictionary):
+	if not tile.once:
+		var c := Color("a69c82",0.5)
+		var corners := [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+		for i in 4: draw_dashed_line(corners[i],corners[(i+1)%4],c,2,9)
+	var t := clampf(tile.fall_age/0.32,0,1)
+	if t>=1: return
+	var falling := Rect2(rect.position+Vector2(0,60*t*t),rect.size)
+	var tint := Color("444854")
+	if p[7]>=0: tint = game.actors[p[7]].tint
+	if p[8]!="": tint = Color(p[8])
+	if p[6]!="" and Tiles.image(p[6]):
+		Tiles.stamp(self,p[6],falling,int(p[9]),Color(1,1,1,1-t))
+	else:
+		draw_rect(falling,Color(tint,1-t))
+	Tiles.board_pattern(self,"collapse",falling,1-t)

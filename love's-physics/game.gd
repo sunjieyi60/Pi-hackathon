@@ -135,6 +135,7 @@ var brace: Vector2
 var holder := -1
 var ropes := [{},{}]
 var collapsing := []
+var distance_boards := []
 var death_time := 0.0
 var dying := false
 var spring_side_retention := 0.28
@@ -414,6 +415,7 @@ func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",feature
 func load_level(n: int,death := false,story := false):
 	ropes = [{},{}]
 	collapsing.clear()
+	distance_boards.clear()
 	dying = false
 	opening.hide()
 	if not death or n!=0:
@@ -466,8 +468,11 @@ func load_level(n: int,death := false,story := false):
 			if p[5] in [90,270]: shape.shape.size = Vector2(rect.size.y,rect.size.x)
 		floor_body.add_child(shape)
 		world.add_child(floor_body)
+		if p.size()>12 and p[12]>0:
+			distance_boards.append({"body":floor_body,"rect":rect,"threshold":p[12],"active":false,"layer":floor_body.collision_layer})
+			floor_body.collision_layer = 0
 		if p.size()>10 and p[10]>0:
-			collapsing.append({"body":floor_body,"rect":rect,"delay":p[10],"restore":p[11],"time":-1.0,"down":false})
+			collapsing.append({"body":floor_body,"rect":rect,"delay":p[10],"restore":p[11],"time":-1.0,"down":false,"fall_age":0.0,"once":p[13] if p.size()>13 else false,"team":team})
 	var start: Array = data.spawn if checkpoint==Vector2.ZERO else [checkpoint+Vector2(40,0),checkpoint-Vector2(40,0)]
 	actors = [Player.new("blue",BLUE,start[0]),Player.new("pink",PINK,start[1])]
 	for a in actors:
@@ -596,6 +601,7 @@ func _physics_process(dt):
 		spring_timers[j] = maxf(0.0,spring_timers[j]-dt)
 	ui.veil.color = Color(0,0,0,1-smoothstep(0,fade_seconds,intro))
 	update_collapse(dt)
+	update_distance_boards()
 	for i in 2:
 		var a = actors[i]
 		Zones.before(self,i,dt)
@@ -896,26 +902,79 @@ func update_links(dt):
 			ropes[i].original = ropes[i].length
 			actors[i].clear_head_jump()
 	restore_rope_view()
+	resolve_swing_pair(dt)
+
+func terrain_floor(a) -> bool:
+	if not a.is_on_floor(): return false
+	for j in a.get_slide_collision_count():
+		var hit = a.get_slide_collision(j)
+		if hit.get_collider() is StaticBody2D and hit.get_normal().dot(Vector2.UP)>0.65: return true
+	return false
+
+func resolve_swing_pair(dt: float):
+	var both: bool = not ropes[0].is_empty() and not ropes[1].is_empty()
+	for i in 2:
+		if both: actors[i].add_collision_exception_with(actors[1-i])
+		else: actors[i].remove_collision_exception_with(actors[1-i])
+	if not both: return
+	var delta: Vector2 = actors[1].position-actors[0].position
+	var scaled := delta/Vector2(64,84)
+	if scaled.length()>=1: return
+	var normal := delta.normalized() if delta.length()>0.1 else Vector2.RIGHT
+	var approach: float = (actors[1].velocity-actors[0].velocity).dot(normal)
+	var force := minf(160,maxf(0,-approach)*0.5+(1-scaled.length())*900*dt)
+	actors[0].velocity -= normal*force
+	actors[1].velocity += normal*force
+
+func update_distance_boards():
+	if actors.size()!=2: return
+	var separation: float = actors[0].position.distance_to(actors[1].position)
+	for board in distance_boards:
+		var requested: bool = separation>=board.threshold
+		if not requested: board.active = false
+		elif not board.active and not board_obstructed(board): board.active = true
+		board.body.collision_layer = board.layer if board.active else 0
+
+func board_obstructed(board: Dictionary) -> bool:
+	var interior: Rect2 = board.rect.grow(-0.5)
+	for actor in actors:
+		if Zones.body(actor).intersects(interior): return true
+	var query := PhysicsShapeQueryParameters2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = interior.size
+	query.shape = shape
+	query.transform = Transform2D(0,interior.get_center())
+	query.collision_mask = 15
+	var excluded: Array[RID] = [board.body.get_rid()]
+	for actor in actors: excluded.append(actor.get_rid())
+	query.exclude = excluded
+	query.collide_with_areas = false
+	return not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func update_collapse(dt: float):
 	for tile in collapsing:
 		if tile.down:
+			tile.fall_age += dt
 			tile.time -= dt
 			var blocked := false
 			for a in actors:
 				if Zones.body(a).intersects(tile.rect.grow(2)): blocked = true
-			if tile.time<=0 and not blocked:
+			if tile.time<=0 and not blocked and not tile.once and tile.fall_age>=0.32:
 				tile.down = false
 				tile.time = -1.0
 				tile.body.process_mode = Node.PROCESS_MODE_INHERIT
 		else:
-			for a in actors:
+			for i in 2:
+				if tile.team not in [-1,i]: continue
+				var a = actors[i]
+				if not a.is_on_floor(): continue
 				if absf(a.position.y-tile.rect.position.y)<3 and a.position.x>tile.rect.position.x-25 and a.position.x<tile.rect.end.x+25:
 					if tile.time<0: tile.time = tile.delay
 			if tile.time>=0:
 				tile.time -= dt
 				if tile.time<=0:
 					tile.down = true
+					tile.fall_age = 0.0
 					tile.time = tile.restore
 					tile.body.process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -952,7 +1011,7 @@ func swing(dt: float):
 	var a = actors[swinger]
 	var anchor: Vector2 = rope_end(swinger)
 	var axis: float = a.move_axis()
-	var grounded: bool = a.is_on_floor()
+	var grounded: bool = terrain_floor(a)
 	if grounded:
 		a.velocity.x = axis*speed
 		if a.using(Player.JUMP):
@@ -979,5 +1038,5 @@ func swing(dt: float):
 	if radial.length()>=rope_length-0.1:
 		var normal := radial.normalized()
 		a.velocity -= normal*maxf(0,a.velocity.dot(normal))
-	if a.is_on_floor() and not grounded:
+	if terrain_floor(a) and not grounded:
 		detach()

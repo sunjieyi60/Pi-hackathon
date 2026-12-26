@@ -330,3 +330,14 @@ static func scenery(c: CanvasItem,t: Dictionary,r: Rect2,time: float,base := Tra
 static func base_color(t: Dictionary,default_color: Color) -> Color:
 	if t.get("paint","")!="": return Color(t.paint)
 	return [Color("4389f9"),Color("ff648a"),default_color][t.get("color",-1)]
+
+# Shared readable motifs in the editor and gameplay, including textured boards.
+static func board_pattern(canvas: CanvasItem,kind: String,r: Rect2,opacity := 1.0):
+	var key := "board_pattern_"+kind
+	if not textures.has(key):
+		var path := "M7 0l7 6-5 5 11 6-4 7M42 0l-6 8 9 4-7 12" if kind=="collapse" else "M12 5l-6 7 6 7M52 5l6 7-6 7M20 12h24"
+		var source := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="24"><path d="%s" fill="none" stroke="#fff8df" stroke-opacity=".72" stroke-width="4" stroke-linejoin="round"/><path d="%s" fill="none" stroke="#302e35" stroke-opacity=".78" stroke-width="1.8" stroke-linejoin="round"/></svg>' % [path,path]
+		var img := Image.new()
+		if img.load_svg_from_string(source)!=OK: return
+		textures[key] = ImageTexture.create_from_image(img)
+	canvas.draw_texture_rect(textures[key],r,true,Color(1,1,1,opacity))

@@ -134,7 +134,8 @@ func _ready():
 	flat_slider.drag_ended.connect(func(changed):
 		flat_drag = false
 		if changed: save_flat())
-	edit_lesson = button(self,"编辑教学提示",1520,534,360,func(): lesson_dialog(selected_item(),false),true)
+	edit_lesson = button(self,"编辑教学提示",1520,590,360,func(): lesson_dialog(selected_item(),false),true)
+	edit_lesson.size.y = 58
 	edit_lesson.hide()
 	base_tab = button(self,"物件",1520,99,176,page.bind(false))
 	zone_tab = button(self,"区域",1704,99,176,page.bind(true))
@@ -147,7 +148,7 @@ func _ready():
 		b.add_theme_font_size_override("font_size",21)
 		b.draw.connect(draw_swatch.bind(b,i))
 		swatches.append(b)
-	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12]
+	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12,13]
 	for i in tools.size():
 		var slot: int = slots[i]
 		var b := button(self,tools[i],1520+slot%2*184,144+floori(slot/2.0)*52,176,select_tool.bind(i))
@@ -204,9 +205,9 @@ func _ready():
 	apply.size.y = 54
 	properties.hide()
 	status = label(self,"",40,994,1830,24)
-	direction_title = label(self,"加速方向　·　R 切换",1520,454,360,24)
+	direction_title = label(self,"加速方向　·　R 切换",1520,528,360,24)
 	for i in BOOST_ANGLES.size():
-		var b := button(self,["跟随","↑","→","↓","←"][i],1520+(0 if i==0 else 96+(i-1)*68),495,88 if i==0 else 60,pick_direction.bind(BOOST_ANGLES[i]))
+		var b := button(self,["跟随","↑","→","↓","←"][i],1520+(0 if i==0 else 96+(i-1)*68),574,88 if i==0 else 60,pick_direction.bind(BOOST_ANGLES[i]))
 		b.size.y = 54
 		directions.append(b)
 	zone_help.position = Vector2(34,144)
@@ -486,8 +487,8 @@ func refresh():
 	palette.current.visible = not material
 	flat_slider.set_value_no_signal(flat)
 	flat_label.text = "纯色化 %d%%" % flat
-	edit_lesson.visible = kind in ["lesson","collapse"] and tool==0
-	edit_lesson.text = "坍塌时间设置" if kind=="collapse" else "编辑教学提示"
+	edit_lesson.visible = kind in ["lesson","collapse","distance"] and tool==0
+	edit_lesson.text = "距离阈值设置" if kind=="distance" else "坍塌时间设置" if kind=="collapse" else "编辑教学提示"
 	var show_help := kind in Maps.EXTRAS or kind in Maps.ZONES or kind=="checkpoint" or (zone_page and kind=="")
 	direction_title.visible = kind=="boost"
 	for i in directions.size():
@@ -520,6 +521,9 @@ func select_tool(i: int):
 	dragging = false
 	field.release_focus()
 	sync_inspector()
+	if i==23:
+		say("拖出距离板，两人间距达到阈值后变为实体。选中后可设置距离。")
+		return
 	if i==22:
 		say("拖出坍塌板，移动工具选中后可设置坍塌与恢复秒数。")
 		return
@@ -1145,7 +1149,7 @@ func preview() -> Dictionary:
 		moved.y += int(cursor.y-anchor.y)
 		return moved
 	if tool==9: return {}
-	if tool in [1,10,11,12,22] or palette_kind() in Maps.ZONES:
+	if tool in [1,10,11,12,22,23] or palette_kind() in Maps.ZONES:
 		if not dragging: return {}
 		var a := anchor.min(cursor)
 		var block := {"kind":"platform" if tool==10 else "block","x":int(a.x),"y":int(a.y),"w":maxi(20,absi(int(cursor.x-anchor.x))),"h":maxi(20,absi(int(cursor.y-anchor.y)))}
@@ -1153,11 +1157,14 @@ func preview() -> Dictionary:
 			block.kind = palette_kind()
 			if block.kind=="boost" and boost_angle>=0: block.rotation = boost_angle
 			return block
+		if tool==23:
+			block.kind = "distance"
+			block.distance = 500
 		if tool==22:
 			block.kind = "collapse"
 			block.fall_delay = 1.0
 			block.restore_delay = 3.0
-		if block.kind in Maps.TERRAIN and tool in [1,10,22] and target_tint!=-1: block.color = target_tint
+		if block.kind in Maps.TERRAIN and tool in [1,10,22,23] and target_tint!=-1: block.color = target_tint
 		if tool in [11,12]:
 			if not Tiles.image(selected_skin) and (tool==11 or brush==""): return {}
 			block.kind = "decor" if tool==11 else "background"
@@ -1372,6 +1379,20 @@ func draw_map():
 	canvas.draw_rect(area,Color("bac4d6"),false,1/zoom)
 
 func paint(t: Dictionary):
+	if t.kind=="distance":
+		var r := Maps.bounds(t)
+		canvas.draw_rect(r,Color("a88c3950"))
+		Tiles.board_pattern(canvas,"distance",r)
+		canvas.draw_rect(r,Color("80651e"),false,3)
+		canvas.draw_string(game.ui.font,r.position+Vector2(8,-12),"距离 ≥ %d px" % t.get("distance",500),HORIZONTAL_ALIGNMENT_LEFT,-1,26,INK)
+		var spawns := items.filter(func(item): return item.kind.ends_with("_spawn"))
+		if spawns.size()==2 and t==selected_item():
+			var a := Vector2(spawns[0].x,spawns[0].y)
+			var b := Vector2(spawns[1].x,spawns[1].y)
+			canvas.draw_dashed_line(a,b,ACCENT,3,12)
+			canvas.draw_arc(a,t.get("distance",500),0,TAU,96,Color(ACCENT,0.35),2)
+			canvas.draw_string(game.ui.font,(a+b)/2,"起点间距 %.0f px" % a.distance_to(b),HORIZONTAL_ALIGNMENT_LEFT,-1,25,INK)
+		return
 	var r := Maps.bounds(t)
 	var pos := Vector2(t.x,t.y)
 	if t.kind in Maps.EXTRAS:
@@ -1383,7 +1404,7 @@ func paint(t: Dictionary):
 	var c: Color = Tiles.base_color(t,COLORS[2])
 	var id: String = t.get("skin","")
 	var textured := Tiles.image(id)!=null
-	if textured and t.kind in ["block","collapse"]:
+	if textured and t.kind in ["block","collapse","distance"]:
 		Tiles.fill(canvas,id,r,Rect2(-pan/zoom,BOARD.size/zoom),t.get("flat",0))
 	if t.kind in Maps.ART:
 		Tiles.scenery(canvas,t,r,wind,Transform2D(0,Vector2.ONE*zoom,0,pan))
@@ -1395,15 +1416,16 @@ func paint(t: Dictionary):
 		canvas.draw_set_transform(pan,0,Vector2.ONE*zoom)
 		if t.kind=="spike": return
 	match t.kind:
-		"block","platform","collapse":
-			if not textured and t.kind in ["block","collapse"]: canvas.draw_rect(r,Tiles.base_color(t,Color("444854")))
+		"block","platform","collapse","distance":
+			if not textured and t.kind in ["block","collapse","distance"]: canvas.draw_rect(r,Tiles.base_color(t,Color("444854")))
 			if t.kind=="platform":
 				var strip := Maps.collider(Maps.terrain(t))
 				if not textured: canvas.draw_rect(strip,Tiles.base_color(t,Color("43506c")))
 				else: Tiles.platform(canvas,id,strip,t.get("rotation",0),Transform2D(0,Vector2.ONE*zoom,0,pan),t.get("flat",0))
 				var n := Maps.normal(t)
 				Tiles.arrows(canvas,strip,n)
-			if tool==0 and (t.kind in ["block","collapse"] or t==selected_item()): canvas.draw_rect(Rect2(r.end-Vector2(18,18),Vector2(16,16)),Color("c3d7ff"))
+			if t.kind=="collapse": Tiles.board_pattern(canvas,"collapse",r)
+			if tool==0 and (t.kind in ["block","collapse","distance"] or t==selected_item()): canvas.draw_rect(Rect2(r.end-Vector2(18,18),Vector2(16,16)),Color("c3d7ff"))
 		"spike": canvas.draw_colored_polygon(Maps.spike_points(t.x,t.y,t.get("rotation",0),t.get("w",72),t.get("h",36)),c)
 		"spring":
 			var deg: int = t.get("rotation",0)
@@ -1468,6 +1490,9 @@ func lesson_choice(panel,x,y,w,choices: Array,value: int) -> OptionButton:
 	return menu
 
 func lesson_dialog(t: Dictionary,placing: bool):
+	if t.get("kind")=="distance":
+		distance_dialog(t)
+		return
 	if t.get("kind")=="collapse":
 		collapse_dialog(t)
 		return
@@ -1569,12 +1594,23 @@ func collapse_dialog(t: Dictionary):
 		style(input,28)
 		panel.add_child(input)
 		fields.append(input)
+	var once := CheckButton.new()
+	once.position = Vector2(60,485)
+	once.size = Vector2(920,60)
+	once.text = "一次性坍塌板（本次游玩不恢复）"
+	once.button_pressed = t.get("one_shot",false)
+	style(once,27)
+	for state in ["font_color","font_pressed_color","font_hover_color","font_hover_pressed_color","font_focus_color"]:
+		once.add_theme_color_override(state,INK)
+	panel.add_child(once)
+	fields[1].editable = not once.button_pressed
+	once.toggled.connect(func(value): fields[1].editable = not value)
 	button(panel,"取消",60,650,250,close_modal)
 	button(panel,"应用",660,650,320,func():
 		for input in fields:
 			if not input.text.is_valid_float() or float(input.text)<0.1 or float(input.text)>120: return
 		close_modal()
-		change_selected({"fall_delay":float(fields[0].text),"restore_delay":float(fields[1].text)})
+		change_selected({"fall_delay":float(fields[0].text),"restore_delay":float(fields[1].text),"one_shot":once.button_pressed})
 	,true)
 
 # Compare actual surfaces after the ordinary grid fallback.
@@ -1618,3 +1654,23 @@ func snap_rect(rect: Rect2,exclude: Array,kind: String) -> Vector2:
 						best[axis] = absf(gap)
 						correction[axis] = gap
 	return correction
+
+func distance_dialog(t: Dictionary):
+	var panel := make_modal()
+	label(panel,"距离板",60,55,900,40)
+	label(panel,"两人直线距离达到此值时显示并启用，低于此值时消失。",60,155,920,25)
+	var field_ := LineEdit.new()
+	field_.position = Vector2(60,250)
+	field_.size = Vector2(920,65)
+	field_.text = str(t.get("distance",500))
+	style(field_,30)
+	panel.add_child(field_)
+	var error := label(panel,"",60,370,920,25)
+	button(panel,"取消",60,650,250,close_modal)
+	button(panel,"应用距离",660,650,320,func():
+		if not field_.text.is_valid_int() or int(field_.text)<1 or int(field_.text)>65536:
+			error.text = "请输入 1–65536 像素的整数距离"
+			return
+		close_modal()
+		change_selected({"distance":int(field_.text)})
+	,true)
