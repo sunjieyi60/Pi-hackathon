@@ -10,6 +10,7 @@ static var atlas: Texture2D
 static var muted_shader: Shader
 
 static func index(id: String) -> int:
+	id = {"distance":"clear_4","see":"clear_7"}.get(id,id)
 	for prefix in ["clear_","gems_","perfect_"]:
 		if id.begins_with(prefix):
 			var n := int(id.trim_prefix(prefix))

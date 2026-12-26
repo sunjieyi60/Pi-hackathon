@@ -11,6 +11,9 @@ var keys := {}
 var flags := {"select":false,"springs":true,"circle":true,"link":true,"net_blue":false}
 var draft := {}
 var options := {}
+var audio_draft := {}
+var audio_sliders := {}
+var audio_labels := {}
 var capture := ""
 var buttons := {}
 var message: Label
@@ -56,6 +59,10 @@ func load_local():
 		for id in FLAGS:
 			var state = cfg.get_value("display",id,(id!="select" or cleared) and id!="net_blue")
 			flags[id] = state if state is bool else ((id!="select" or cleared) and id!="net_blue")
+	for bus in game.audio.DEFAULTS:
+		var v = cfg.get_value("audio",bus,game.audio.DEFAULTS[bus])
+		game.audio.volumes[bus] = clampf(float(v),0,1) if (v is int or v is float) and is_finite(float(v)) else game.audio.DEFAULTS[bus]
+	game.audio.apply(game.audio.volumes)
 	apply_keys()
 
 func apply_keys():
@@ -79,6 +86,7 @@ func reserved(code: int) -> bool:
 	return code>=KEY_1 and code<=KEY_7
 
 func open():
+	audio_draft = game.audio.volumes.duplicate()
 	draft = keys.duplicate()
 	options = flags.duplicate()
 	capture = ""
@@ -88,19 +96,19 @@ func open():
 
 func switch_page(index: int):
 	capture = ""
-	for i in 2:
+	for i in 3:
 		pages[i].visible = i==index
 		game.editor.highlight(tabs[i],i==index)
-	message.text = "点击按键后按下新键。已有按键将互换，1–7 用于旧版关卡切换。" if index==0 else "通关后默认开启选关。联机时由房主选关，指示选项只影响本机。"
+	message.text = "点击按键后按下新键。已有按键将互换，1–7 用于旧版关卡切换。" if index==0 else "通关后默认开启选关。联机时由房主选关，指示选项只影响本机。" if index==1 else "拖动滑块试听，归零静音。取消会恢复原音量，保存后下次启动仍然生效。"
 	refresh()
 
 func build():
 	var ui = game.editor
 	ui.label(self,"设置",190,54,600,50)
-	for i in 2:
+	for i in 3:
 		pages.append(Control.new())
 		add_child(pages[i])
-		tabs.append(ui.button(self,["键位设置","游戏设置"][i],700+i*278,54,250,switch_page.bind(i)))
+		tabs.append(ui.button(self,["键位设置","游戏设置","声音设置"][i],700+i*278,54,250,switch_page.bind(i)))
 	ui.label(pages[0],"双人操作",190,165,270,30)
 	ui.label(pages[0],"小粉",550,165,210,30).add_theme_color_override("font_color",game.PINK.darkened(0.16))
 	ui.label(pages[0],"小蓝",830,165,210,30).add_theme_color_override("font_color",game.BLUE.darkened(0.15))
@@ -122,12 +130,35 @@ func build():
 		ui.label(pages[1],FLAGS[id],436,y+10,490,30)
 		buttons[id] = ui.button(pages[1],"",1230,y,244,toggle.bind(id))
 		y += 86
+	ui.label(pages[2],"让声音停在舒服的位置",436,206,1100,34)
+	var audio_names := {"Master":"主音量","SFX":"动作与合作","UI":"菜单与提示","Music":"背景音乐"}
+	var row := 0
+	for bus in game.audio.DEFAULTS:
+		var y_audio := 300+row*115
+		ui.label(pages[2],audio_names[bus],436,y_audio,300,30)
+		var slider := HSlider.new()
+		slider.position = Vector2(780,y_audio)
+		slider.size = Vector2(620,52)
+		slider.min_value = 0
+		slider.max_value = 1
+		slider.step = 0.01
+		slider.value_changed.connect(preview_volume.bind(bus))
+		slider.drag_ended.connect(func(changed):
+			if changed: game.audio.ui("ui_confirm"))
+		pages[2].add_child(slider)
+		audio_sliders[bus] = slider
+		audio_labels[bus] = ui.label(pages[2],"",1470,y_audio,200,30)
+		row += 1
+	ui.label(pages[2],"主线以动作音效为主；背景音乐保留在旧版风信山谷。",436,790,1250,24)
 	message = ui.label(self,"",190,839,1550,25)
 	ui.button(self,"恢复默认",190,925,240,reset)
 	ui.button(self,"取消",1150,925,244,cancel)
 	ui.button(self,"保存设置",1470,925,244,save,true)
 
 func refresh():
+	for bus in audio_sliders:
+		audio_sliders[bus].set_value_no_signal(audio_draft[bus])
+		audio_labels[bus].text = "静音" if audio_draft[bus]<=0 else "%d %%"%roundi(audio_draft[bus]*100)
 	for id in draft:
 		buttons[id].text = "请按键…" if id==capture else key_name(draft[id])
 		game.editor.highlight(buttons[id],id==capture)
@@ -136,6 +167,8 @@ func refresh():
 		game.editor.highlight(buttons[id],options[id])
 
 func reset():
+	audio_draft = game.audio.DEFAULTS.duplicate()
+	game.audio.apply(audio_draft)
 	draft = defaults.duplicate()
 	for id in FLAGS: options[id] = (id!="select" or cleared) and id!="net_blue"
 	capture = ""
@@ -172,6 +205,7 @@ func handle(event: InputEventKey):
 	refresh()
 
 func cancel():
+	game.audio.apply(game.audio.volumes)
 	hide()
 	capture = ""
 	block_tick = true
@@ -181,9 +215,12 @@ func save():
 	cfg.set_value("progress","cleared",cleared)
 	for id in draft: cfg.set_value("keys",id,draft[id])
 	for id in options: cfg.set_value("display",id,options[id])
+	for bus in audio_draft: cfg.set_value("audio",bus,audio_draft[bus])
 	if cfg.save(path)!=OK:
 		message.text = "写入失败，请检查存档目录后重试。"
 		return
+	game.audio.volumes = audio_draft.duplicate()
+	game.audio.apply(game.audio.volumes)
 	keys = draft.duplicate()
 	flags = options.duplicate()
 	apply_keys()
@@ -199,3 +236,8 @@ func unlock():
 	cfg.set_value("progress","cleared",true)
 	cfg.set_value("display","select",true)
 	if cfg.save(path)!=OK: push_warning("无法保存选关设置")
+
+func preview_volume(value: float,bus: String):
+	audio_draft[bus] = value
+	game.audio.apply(audio_draft)
+	audio_labels[bus].text = "静音" if value<=0 else "%d %%"%roundi(value*100)

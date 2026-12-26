@@ -16,6 +16,8 @@ static func before(game,i: int,_dt: float):
 			if t.has("rotation"): a.boost_axis += Maps.normal(t)
 			else: a.boost_auto = true
 		if t.kind==("pink_skill" if i==0 else "blue_skill"):
+			game.chat.restricted |= 1<<i
+			if game.chat.restricted==3: game.chat.request("restricted_both",i)
 			a.keys &= ~a.WAVE
 			if a.remaining<=0: a.keys &= ~a.LOCK
 
@@ -35,6 +37,9 @@ static func after(game) -> bool:
 				game.touches.clear()
 		elif t.kind in ["no_pink","no_blue"]:
 			if r.intersects(game.actors[int(t.kind=="no_pink")].hurtbox()): return true
+	if flag!=game.checkpoint:
+		game.audio.event("checkpoint")
+		game.achievements.event("checkpoint")
 	game.checkpoint = flag
 	return false
 

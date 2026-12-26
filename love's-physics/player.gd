@@ -119,14 +119,18 @@ func can_stand() -> bool:
 	return not crouched or not test_move(global_transform,Vector2.UP*(HEIGHT-height))
 
 func update_lock(dt: float, seconds: float, refill: float, allow: bool):
+	var was_fixed := remaining>0
 	duration = seconds
 	if allow and using(LOCK):
 		if remaining>0:
 			remaining = 0
 		elif energy>=minf(tuning.lock_min_energy,seconds) and can_stand():
+			if not is_on_floor() and velocity.length()>=900: tuning.achievements.event("brake",0 if prefix=="blue" else 1)
 			set_crouch(false)
 			remaining = energy
+			tuning.chat.request("lock",0 if prefix=="blue" else 1)
 			tuning.stats.event("locks",0 if prefix=="blue" else 1)
+			tuning.audio.event("lock_on",0 if prefix=="blue" else 1)
 			jump_age = -1
 			boost_axis = Vector2.ZERO
 			boost_auto = false
@@ -139,6 +143,7 @@ func update_lock(dt: float, seconds: float, refill: float, allow: bool):
 		remaining = energy
 	else:
 		energy = minf(seconds,energy+dt*seconds/refill)
+	if was_fixed and remaining<=0: tuning.audio.event("lock_off",0 if prefix=="blue" else 1)
 
 func on_head(other) -> bool:
 	var reach := HALF + (PLANK if other.remaining>0 else HALF)
@@ -176,6 +181,7 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 		if head_jump:
 			tuning.achievements.event("head",0 if prefix=="blue" else 1)
 			tuning.stats.event("head_jumps",0 if prefix=="blue" else 1)
+		tuning.audio.event("head_jump" if head_jump else "jump",0 if prefix=="blue" else 1)
 		clear_head_jump()
 		set_crouch(false)
 		# Height scales with speed squared. Account for one half physics step.
@@ -223,6 +229,14 @@ func record_support(other):
 				else:
 					clear_head_jump()
 				break
+	if is_on_floor():
+		for j in get_slide_collision_count():
+			var collision := get_slide_collision(j)
+			var body = collision.get_collider()
+			var side := 0 if prefix=="blue" else 1
+			if collision.get_normal().y< -0.65 and body is StaticBody2D and body.get_meta("team",-1)==side:
+				tuning.chat.colored |= 1<<side
+				if tuning.chat.colored==3: tuning.chat.request("colored_both",side)
 	if supported and velocity.y>=0:
 		head_window = tuning.head_grace
 
@@ -245,11 +259,16 @@ func set_crouch(value: bool):
 	hit.shape.size.y = height
 	hit.position.y = -height/2
 
+var last_fall_speed := 0.0
+
 func animate(dt):
 	clock += dt
 	var flying := not (is_on_floor() or supported or remaining>0)
 	if airborne and not flying and remaining<=0:
 		squash = 12
+		tuning.achievements.event("land",0 if prefix=="blue" else 1)
+		if last_fall_speed>120: tuning.audio.event("land",0 if prefix=="blue" else 1,clampf(last_fall_speed/900.0,0.3,1.0))
+	if flying: last_fall_speed = maxf(0,velocity.y)
 	airborne = flying
 	squash = move_toward(squash,0,dt*90)
 	var target: float = height + sin(clock*tuning.idle_rate)*tuning.idle_amplitude

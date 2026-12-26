@@ -1,5 +1,6 @@
 extends Control
 
+var chat_editor := preload("res://chat_editor.gd").new()
 const Maps = preload("res://map_format.gd")
 const PAPER := Color("faf9f6")
 const INK := Color("393e4b")
@@ -148,10 +149,10 @@ func _ready():
 		b.add_theme_font_size_override("font_size",21)
 		b.draw.connect(draw_swatch.bind(b,i))
 		swatches.append(b)
-	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12,13]
+	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12,13,14]
 	for i in tools.size():
 		var slot: int = slots[i]
-		var b := button(self,tools[i],1520+slot%2*184,144+floori(slot/2.0)*52,176,select_tool.bind(i))
+		var b := button(self,tools[i],1520+slot%2*184,144+floori(slot/2.0)*(46 if i>=13 else 52),176,select_tool.bind(i))
 		b.add_theme_font_size_override("font_size",23)
 		b.size.y = 46
 		if i<13:
@@ -159,7 +160,8 @@ func _ready():
 			b.draw.connect(tool_symbol.bind(b,i))
 		else:
 			b.add_theme_font_size_override("font_size",21)
-			if i==13: b.size.x = 360
+			b.size.y = 40
+			if i in [13,24]: b.size.x = 360
 			if i==18: b.text = "检查点"
 		buttons.append(b)
 	rotate_button = button(self,"旋转 ↑ (R)",1704,462,176,turn)
@@ -471,6 +473,8 @@ func button(parent,text: String,x: int,y: int,w: int,action: Callable,active := 
 	b.add_theme_stylebox_override("hover",box(Color("506798")))
 	b.add_theme_stylebox_override("pressed",box(INK))
 	b.add_theme_color_override("font_hover_color",Color.WHITE)
+	b.mouse_entered.connect(func(): game.audio.ui("ui_hover"))
+	b.pressed.connect(func(): game.audio.ui("ui_confirm"))
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
@@ -487,8 +491,8 @@ func refresh():
 	palette.current.visible = not material
 	flat_slider.set_value_no_signal(flat)
 	flat_label.text = "纯色化 %d%%" % flat
-	edit_lesson.visible = kind in ["lesson","collapse","distance"] and tool==0
-	edit_lesson.text = "距离阈值设置" if kind=="distance" else "坍塌时间设置" if kind=="collapse" else "编辑教学提示"
+	edit_lesson.visible = kind in ["lesson","collapse","distance","chat"] and tool==0
+	edit_lesson.text = "距离阈值设置" if kind=="distance" else "坍塌时间设置" if kind=="collapse" else "编辑会话" if kind=="chat" else "编辑教学提示"
 	var show_help := kind in Maps.EXTRAS or kind in Maps.ZONES or kind=="checkpoint" or (zone_page and kind=="")
 	direction_title.visible = kind=="boost"
 	for i in directions.size():
@@ -521,6 +525,9 @@ func select_tool(i: int):
 	dragging = false
 	field.release_focus()
 	sync_inspector()
+	if i==24:
+		say("点击放置会话点：可以到达触发，也可以绑定牵手、挂绳、取水晶等交互。")
+		return
 	if i==23:
 		say("拖出距离板，两人间距达到阈值后变为实体。选中后可设置距离。")
 		return
@@ -895,6 +902,7 @@ func validate_map() -> bool:
 func play():
 	if not validate_map(): return
 	testing = true
+	game.chat.new_visit()
 	hide()
 	game.start_custom(items.duplicate(true),extent,scenery,false,floating,bg)
 
@@ -1054,7 +1062,7 @@ func paste(duplicate_in_place := false):
 	if clipboard.is_empty(): return
 	var group := []
 	for t in clipboard:
-		if t.kind not in Maps.ZONES and t.kind not in ["block","platform","spring","spike","decor","background","checkpoint"]:
+		if t.kind not in Maps.ZONES and t.kind not in ["chat","block","platform","spring","spike","decor","background","checkpoint"]:
 			var conflict := false
 			for old in items:
 				if old.kind==t.kind or (t.kind.ends_with("goal") and old.kind.ends_with("goal") and "goal" in [t.kind,old.kind]):
@@ -1078,7 +1086,10 @@ func paste(duplicate_in_place := false):
 	offset = offset.clamp(-r.position,extent-r.end)
 	var first := items.size()
 	var next := items.duplicate()
-	for t in group: next.append(shifted(t,offset))
+	for t in group:
+		var copy := shifted(t,offset)
+		if copy.kind=="chat": copy.id = "chat_"+str(Time.get_ticks_usec())+"_"+str(next.size())
+		next.append(copy)
 	if next==items or (offset==Vector2.ZERO and group.all(func(t):return items.has(t))):
 		say("原位已经有相同物件，请将鼠标移到空白处粘贴",true)
 		return
@@ -1194,6 +1205,7 @@ func preview() -> Dictionary:
 		if flat: t.flat = flat
 	elif brush!="" and t.kind in Maps.PAINT: t.paint = brush
 	if tool in [7,8]: configure(t)
+	if t.kind=="chat": return preload("res://chat_schema.gd").fresh(t.x,t.y)
 	if t.kind=="lesson": t.merge({"text":"教学提示","radius":300,"dx":0,"dy":mini(160,int(extent.y)-1-t.y),"who":-1,"actions":[],"rule":0})
 	if t.kind in Maps.EXTRAS or Maps.free_placement(t.kind,floating): return t
 	var n := Maps.normal(t)
@@ -1222,6 +1234,9 @@ func place(t: Dictionary):
 		say("超出地图边界，请往内移动",true)
 		return
 	var next := items.duplicate()
+	if t.kind=="chat" and tool!=0:
+		chat_editor.open(self,t,true)
+		return
 	if tool==21:
 		lesson_dialog(t,true)
 		return
@@ -1248,8 +1263,43 @@ func place(t: Dictionary):
 	if not commit(next): return
 	say("已放置　·　%d 个物件　　右键删除，Ctrl + Z 撤销，Ctrl + S 保存" % items.size())
 
+func bounded_pan(value: Vector2) -> Vector2:
+	# Keep the map reachable, with room to work on objects along its edges.
+	var margin := Vector2(96,96)
+	var far_edge := BOARD.size-extent*zoom-margin
+	return value.clamp(far_edge.min(margin),far_edge.max(margin))
+
+func zoom_at(position_: Vector2,factor: float):
+	if not is_finite(factor) or factor<=0: return
+	var local := position_-BOARD.position
+	var point := (local-pan)/zoom
+	zoom = clampf(zoom*factor,0.008,4.0)
+	pan = local-point*zoom
+	raw_cursor = point
+	cursor = snap_point(point).clamp(Vector2.ZERO,extent)
+	over = Rect2(Vector2.ZERO,extent).has_point(point)
+	redraw()
+
 func _gui_input(event):
-	if modal or not event is InputEventMouse: return
+	if modal: return
+	# Trackpad gestures are not InputEventMouse events.
+	if event is InputEventGesture:
+		if dragging or panning or not BOARD.has_point(event.position): return
+		if event is InputEventMagnifyGesture:
+			zoom_at(event.position,event.factor)
+		elif event is InputEventPanGesture:
+			# macOS already supplies accelerated scrolling and momentum.
+			# Do not amplify it or add a second layer of inertia.
+			if not event.delta.is_finite(): return
+			pan = bounded_pan(pan-event.delta.limit_length(64.0))
+			raw_cursor = (event.position-BOARD.position-pan)/zoom
+			cursor = snap_point(raw_cursor).clamp(Vector2.ZERO,extent)
+			over = Rect2(Vector2.ZERO,extent).has_point(raw_cursor)
+			redraw()
+		else: return
+		accept_event()
+		return
+	if not event is InputEventMouse: return
 	var local: Vector2 = event.position-BOARD.position
 	var point: Vector2 = (local-pan)/zoom
 	over = BOARD.has_point(event.position) and Rect2(Vector2.ZERO,extent).has_point(point)
@@ -1257,7 +1307,7 @@ func _gui_input(event):
 	cursor = snap_point(point).clamp(Vector2.ZERO,extent)
 	redraw()
 	if event is InputEventMouseMotion and panning:
-		pan = local-pan_start
+		pan = bounded_pan(local-pan_start)
 		cursor = ((local-pan)/zoom).snapped(Vector2.ONE*(game.editor_snap if snap else 1)).clamp(Vector2.ZERO,extent)
 		return
 	if not event is InputEventMouseButton: return
@@ -1279,8 +1329,7 @@ func _gui_input(event):
 	for input in coordinates: input.release_focus()
 	if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if dragging: return
-		zoom = clampf(zoom*pow(game.editor_zoom,1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),0.008,4.0)
-		pan = local-point*zoom
+		zoom_at(event.position,pow(game.editor_zoom,1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1))
 		return
 	if not over and tool!=0: return
 	var index := find_item(point)
@@ -1308,7 +1357,7 @@ func _gui_input(event):
 func _draw():
 	if in_browser: return
 	draw_rect(Rect2(Vector2.ZERO,size),PAPER)
-	draw_string(game.ui.font,Vector2(340,980),"%d × %d　　%.1f%%　　滚轮缩放 · 中键平移" % [extent.x,extent.y,zoom*100],HORIZONTAL_ALIGNMENT_LEFT,700,22,INK)
+	draw_string(game.ui.font,Vector2(340,980),"%d × %d　%.1f%%　滚轮/捏合缩放 · 双指/中键平移" % [extent.x,extent.y,zoom*100],HORIZONTAL_ALIGNMENT_LEFT,750,22,INK)
 	draw_string(game.ui.font,Vector2(1110,980),"X %d　Y %d　　%d / 256" % [cursor.x,cursor.y,items.size()],HORIZONTAL_ALIGNMENT_RIGHT,380,22,INK)
 
 func _process(dt):
@@ -1454,6 +1503,15 @@ func paint(t: Dictionary):
 func paint_extra(t: Dictionary,pos: Vector2):
 	var scale_ := maxf(1,13.0/(zoom*28))
 	match t.kind:
+		"chat":
+			if t==selected_item() and t.scope=="near":
+				canvas.draw_circle(pos,t.radius,Color(ACCENT,0.07))
+				canvas.draw_arc(pos,t.radius,0,TAU,72,ACCENT,2/zoom,true)
+			canvas.draw_style_box(box(Color("6a8878")),Rect2(pos-Vector2(26,21)*scale_,Vector2(52,42)*scale_))
+			canvas.draw_colored_polygon(PackedVector2Array([pos+Vector2(-10,18)*scale_,pos+Vector2(-8,32)*scale_,pos+Vector2(8,18)*scale_]),Color("6a8878"))
+			for x in [-12,0,12]: canvas.draw_circle(pos+Vector2(x,0)*scale_,3*scale_,Color.WHITE)
+			if zoom>0.29 or t==selected_item():
+				canvas.draw_string(game.ui.font,pos+Vector2(-300,-39*scale_),t.title,HORIZONTAL_ALIGNMENT_CENTER,600,26,INK)
 		"anchor":
 			canvas.draw_circle(pos,27*scale_,Color("60431e"))
 			canvas.draw_circle(pos,20*scale_,Color("ffce63"))
@@ -1490,6 +1548,9 @@ func lesson_choice(panel,x,y,w,choices: Array,value: int) -> OptionButton:
 	return menu
 
 func lesson_dialog(t: Dictionary,placing: bool):
+	if t.get("kind")=="chat":
+		chat_editor.open(self,t,placing)
+		return
 	if t.get("kind")=="distance":
 		distance_dialog(t)
 		return
@@ -1635,7 +1696,7 @@ func snap_point(point: Vector2) -> Vector2:
 	return result
 
 func snap_rect(rect: Rect2,exclude: Array,kind: String) -> Vector2:
-	if not snap or kind in ["background","lesson","anchor","gem"]: return Vector2.ZERO
+	if not snap or kind in ["background","lesson","anchor","gem","chat"]: return Vector2.ZERO
 	var threshold := minf(24,10/maxf(zoom,0.1))
 	var best := Vector2.ONE*threshold
 	var correction := Vector2.ZERO

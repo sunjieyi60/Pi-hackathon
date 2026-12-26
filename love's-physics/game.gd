@@ -114,6 +114,7 @@ const Maps = preload('res://map_format.gd')
 var editor := preload('res://map_editor.gd').new()
 var custom := {}
 var settlement := preload("res://settlement.gd").new()
+var chat := preload("res://story_chat.gd").new()
 var stats := preload("res://coop_stats.gd").new()
 var achievements := preload("res://achievements.gd").new()
 var album := preload("res://album.gd").new()
@@ -159,15 +160,19 @@ var tips := preload("res://key_tips.gd").new()
 const Relay = preload("res://relay.gd")
 const Zones = preload("res://zones.gd")
 const Valley = preload("res://valley.gd")
+var audio := preload("res://game_audio.gd").new()
 var soundtrack := preload("res://valley_audio.gd").new()
 
 func _ready():
 	if not get_tree().has_meta("test_input") and FileAccess.file_exists(story_path):
 		if story_changes.load(story_path)!=OK: push_warning("读取本机主线修改失败，已使用内置关卡")
+	audio.name = "SoundEffects"
+	add_child(audio)
 	add_child(soundtrack)
 	preload("res://tuning.gd").load_settings(self)
 	add_child(camera)
 	chime.stream = preload("res://assets/audio/glass_002.ogg")
+	chime.bus = &"SFX"
 	chime.volume_db = -6
 	add_child(chime)
 	add_child(art)
@@ -185,6 +190,8 @@ func _ready():
 	album.name = "Album"
 	add_child(album)
 	achievements.name = "Achievements"
+	chat.name = "StoryChat"
+	add_child(chat)
 	add_child(achievements)
 	stats.name = "CoopStats"
 	add_child(stats)
@@ -235,6 +242,8 @@ func _process(dt):
 		a.offer = move_toward(a.offer,goal,dt*2.3)
 
 func title():
+	chat.new_visit()
+	audio.stop_gameplay()
 	stats.leave()
 	settlement.reset_journey()
 	chime.stop()
@@ -252,7 +261,7 @@ func title():
 	actors.clear()
 	art.hide()
 	if album.cards.has_section("runs") and not album.cards.get_section_keys("runs").is_empty():
-		ui.menu(["开始","局域网双人","我们的收藏","地图编辑器","设置","退出"],[select_level,lobby,album.browse,editor.enter,prefs.open,get_tree().quit])
+		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,get_tree().quit])
 	else:
 		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,get_tree().quit])
 
@@ -286,6 +295,14 @@ func chapter_data(n: int) -> Dictionary:
 				result.local_edit = true
 				return result
 		push_warning("主线地图校验失败，已使用内置关卡 "+str(n))
+	var content = preload("res://story_content.gd")
+	if content.BUNDLED.has(n):
+		var doc := Maps.decode(JSON.stringify(content.BUNDLED[n].data))
+		if not doc.has("error") and Maps.check(doc.items,doc.floating)=="":
+			var result := Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
+			result.chapter = n
+			result.local_edit = true
+			return result
 	return Campaign.build(n)
 
 func save_chapter(n: int,source: String) -> bool:
@@ -398,7 +415,7 @@ func collect(mask: int):
 		if mask & ~crystals & (1<<j):
 			shine[j] = 0.0
 			counter_time = 2.6
-			chime.play()
+			audio.event("gem")
 	crystals = mask
 
 func draw_retry():
@@ -434,6 +451,8 @@ func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",feature
 	load_level(0)
 
 func load_level(n: int,death := false,story := false):
+	audio.reset_round()
+	chat.reset_view()
 	settlement.reset()
 	ropes = [{},{}]
 	collapsing.clear()
@@ -478,6 +497,7 @@ func load_level(n: int,death := false,story := false):
 		world_width = maxf(world_width,p[1])
 		var floor_body := StaticBody2D.new()
 		var team: int = p[7] if p.size()>7 else -1
+		floor_body.set_meta("team",team)
 		floor_body.collision_layer = 1 if team==-1 else 4<<team
 		floor_body.collision_mask = 0
 		var shape := CollisionShape2D.new()
@@ -552,7 +572,10 @@ func transition(target: int,fallen := 0):
 		if not editor.testing:
 			settlement.remember_level()
 			if settlement.is_final(target): settlement.capture(target)
-	else: stats.death(fallen)
+		audio.event("ending" if settlement.is_final(target) else "clear")
+	else:
+		stats.death(fallen)
+		audio.event("death")
 	dying = target==level
 	death_time = 0
 	if dying:
@@ -760,6 +783,8 @@ func try_reach():
 			continue
 		helper = i
 		stats.event("hands",i)
+		achievements.event("grasp",i)
+		audio.event("grasp",i)
 		pull_time = 0
 		origin = low.position
 		brace = high.position
@@ -789,6 +814,7 @@ func lift(dt):
 		high.arm = Vector2.ZERO
 		low.arm = Vector2.ZERO
 		stats.event("rescues",helper)
+		audio.event("lift",helper)
 		helper = -1
 
 # Saved maps keep stable preset IDs even when a designer retunes launch speeds.
@@ -841,6 +867,7 @@ func spring(i: int):
 		if n.x!=0: a.momentum = true
 		a.launched = true
 		achievements.event("spring",i)
+		audio.event("spring",i)
 		a.clear_head_jump()
 		return
 
@@ -859,6 +886,7 @@ func send_wave(i: int):
 	if impulse.length()>0:
 		achievements.event("wave",i)
 		stats.event("waves",i)
+		audio.event("wave",i)
 	apply_impulse(target,impulse)
 	if source.remaining<=0 and recoil_ratio>0:
 		apply_impulse(source,-impulse*recoil_ratio)
@@ -899,7 +927,9 @@ func reset_rope():
 	rope_length = 0
 	original_rope = 0
 
-func detach():
+func detach(manual := false):
+	if manual and swinger>=0: achievements.event("release",swinger)
+	if swinger>=0: audio.event("release",swinger)
 	var a = actors[swinger]
 	a.momentum = not a.is_on_floor() and a.remaining<=0
 	a.clear_head_jump()
@@ -931,13 +961,14 @@ func update_links(dt):
 		if not ropes[i].is_empty():
 			activate_rope(i)
 			if actors[i].using(Player.HOOK) or actors[i].remaining>0 or (fixed_anchor==Vector2.ZERO and actors[1-i].remaining<=0):
-				detach()
+				detach(actors[i].using(Player.HOOK))
 				stats.reel(1-i,false,dt)
 			else:
 				var pull: bool = fixed_anchor==Vector2.ZERO and actors[1-i].using(Player.REEL)
 				var before_reel := rope_length
 				rope_length = move_toward(rope_length,minf(min_rope,original_rope) if pull else original_rope,reel_speed*dt)
 				stats.reel(1-i,pull and rope_length<before_reel-0.001,dt)
+				if pull and rope_length<before_reel-0.001: audio.event("reel",1-i)
 			store_rope(i)
 		elif actors[i].using(Player.HOOK) and can_hook(i):
 			var pin := Vector2.ZERO if partner_hook(i) else socket(i)
@@ -945,6 +976,7 @@ func update_links(dt):
 			ropes[i].original = ropes[i].length
 			achievements.event("hook",i)
 			stats.event("hooks",i)
+			audio.event("hook",i)
 			actors[i].clear_head_jump()
 	restore_rope_view()
 	resolve_swing_pair(dt)
@@ -975,10 +1007,13 @@ func update_distance_boards():
 	if actors.size()!=2: return
 	var separation: float = actors[0].position.distance_to(actors[1].position)
 	for board in distance_boards:
+		var was_active: bool = board.active
 		var requested: bool = separation<=board.threshold if board.disappear_far else separation>=board.threshold
 		if not requested: board.active = false
 		elif not board.active and not board_obstructed(board): board.active = true
 		board.body.collision_layer = board.layer if board.active else 0
+		if intro>0.5 and board.active and not was_active:
+			achievements.event("distance_near" if board.disappear_far else "distance_far")
 
 func board_obstructed(board: Dictionary) -> bool:
 	var interior: Rect2 = board.rect.grow(-0.5)
@@ -1043,6 +1078,8 @@ func hold_hands():
 			restore_rope_view()
 			holder = i
 			stats.event("hands",i)
+			achievements.event("grasp",i)
+			audio.event("grasp",i)
 			low.velocity = Vector2.ZERO
 			low.momentum = false
 			low.launched = false

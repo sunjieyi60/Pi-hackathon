@@ -55,6 +55,8 @@ func add_button(title: String, action: Callable, y: float):
 		button.add_theme_color_override("font_"+state+"_color",Color.WHITE if state in ["hover","pressed"] else INK)
 	button.add_theme_color_override("font_color",INK)
 	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_entered.connect(func(): get_parent().audio.ui("ui_hover"))
+	button.pressed.connect(func(): get_parent().audio.ui("ui_confirm"))
 	button.pressed.connect(action)
 	buttons.append(button)
 func begin():

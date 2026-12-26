@@ -123,6 +123,7 @@ func begin():
 	if id!=key or finished or run.is_empty():
 		flush()
 		key = id
+		game.chat.new_visit()
 		game.achievements.collected.clear()
 		game.achievements.fresh.clear()
 		run = bag()

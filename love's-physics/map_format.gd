@@ -1,18 +1,19 @@
 extends RefCounted
 
-const VERSION := 15
-const EXTRAS := ["gem","anchor","lesson"]
+const Chats = preload("res://chat_schema.gd")
+const VERSION := 16
+const EXTRAS := ["gem","anchor","lesson","chat"]
 const ZONES := ["boost","no_pink","no_blue","pink_skill","blue_skill"]
 const PAINT := ["distance","collapse","block","platform","spring","spike","background"]
 const TARGETS := ["block","platform","spring","spike"]
 const LIMIT := 65536
 const DEFAULT_SIZE := Vector2(1920,1080)
 const MAX_SIDE := 65536
-const KINDS := ["block","blue_spawn","pink_spawn","goal","blue_goal","pink_goal","spring","spike","platform","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","checkpoint","gem","anchor","lesson","collapse","distance"]
+const KINDS := ["block","blue_spawn","pink_spawn","goal","blue_goal","pink_goal","spring","spike","platform","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","checkpoint","gem","anchor","lesson","collapse","distance","chat"]
 const ART := ["decor","background"]
 const TERRAIN := ["block","platform","collapse","distance"]
 const NORMALS := [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]
-const NAMES := ["砖块","小蓝起点","小粉起点","共同终点","小蓝终点","小粉终点","弹簧","尖刺","平台","装饰","背景","BOOST","NO PINK","NO BLUE","PINK SKILL","BLUE SKILL","检查点","水晶之心","场景锚点","教学提示","坍塌板","距离板"]
+const NAMES := ["砖块","小蓝起点","小粉起点","共同终点","小蓝终点","小粉终点","弹簧","尖刺","平台","装饰","背景","BOOST","NO PINK","NO BLUE","PINK SKILL","BLUE SKILL","检查点","水晶之心","场景锚点","教学提示","坍塌板","距离板","会话点"]
 const POWERS := [1250,1390,1630]
 
 static func encode(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "") -> String:
@@ -29,7 +30,7 @@ static func decode(source: String) -> Dictionary:
 	var bad := {"error":"文件损坏、版本不支持或地图数据越界"}
 	if source.length()>LIMIT or source.to_utf8_buffer().size()>LIMIT: return bad
 	var doc = JSON.parse_string(source)
-	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,VERSION] or not doc.get("items") is Array: return bad
+	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,VERSION] or not doc.get("items") is Array: return bad
 	if doc.items.size()>256: return bad
 	var extent := DEFAULT_SIZE
 	if doc.version>=2:
@@ -49,6 +50,10 @@ static func decode(source: String) -> Dictionary:
 		var t := {"kind":raw.kind,"x":int(raw.x),"y":int(raw.y)}
 		var skin = raw.get("skin","")
 		if not skin is String or skin.length()>48 or (skin!="" and not skin.is_valid_ascii_identifier()): return bad
+		if t.kind=="chat":
+			var conversation := Chats.decode(raw)
+			if conversation.is_empty(): return {"error":"会话配置无效：需要有效 ID、1–12 句对白与正确的触发设置"}
+			t.merge(conversation)
 		if t.kind=="distance":
 			var threshold = raw.get("distance",500)
 			if not number(threshold) or threshold<1 or threshold>MAX_SIDE: return bad
@@ -131,6 +136,7 @@ static func normal(t: Dictionary) -> Vector2:
 
 static func occupied(t: Dictionary,items: Array) -> bool:
 	for old in items:
+		if old.kind=="chat" and t.kind=="chat": continue
 		if old.kind in EXTRAS or t.kind in EXTRAS or old.kind in ART or t.kind in ART or old.kind in ZONES or t.kind in ZONES:
 			if old.kind==t.kind and bounds(old)==bounds(t): return true
 			continue
@@ -145,7 +151,7 @@ static func face(rect: Rect2,n: Vector2) -> float:
 
 static func bounds(t: Dictionary) -> Rect2:
 	match t.kind:
-		"gem","anchor","lesson": return Rect2(t.x-28,t.y-28,56,56)
+		"gem","anchor","lesson","chat": return Rect2(t.x-28,t.y-28,56,56)
 		"checkpoint": return Rect2(t.x-80,t.y-120,160,120)
 		"block","platform","collapse","distance","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill": return Rect2(t.x,t.y,t.w,t.h)
 		"spring","spike":
@@ -178,13 +184,19 @@ static func check(items: Array,floating := 0) -> String:
 	var solid := []
 	var markers := []
 	var forbidden := []
+	var chat_ids := {}
 	for t in items:
 		count[t.kind] = count.get(t.kind,0)+1
+		if t.kind=="chat":
+			if Chats.decode(t).is_empty(): return "请补全会话内容与触发设置"
+			if chat_ids.has(t.id): return "会话 ID 重复，请复制为新的会话点"
+			chat_ids[t.id] = true
 		if t.kind in ["no_blue","no_pink"]: forbidden.append(t)
 		if t.kind in TERRAIN:
 			ground.append([bounds(t),t.get("color",-1)])
 			solid.append([collider(terrain(t)),t.get("color",-1)])
 		elif t.kind not in ART and t.kind not in ZONES and t.kind not in EXTRAS: markers.append(t)
+	if count.get("chat",0)>16: return "每张地图最多设置 16 组会话"
 	if count.get("gem",0)>3: return "每关最多放置 3 颗水晶之心"
 	if ground.is_empty() and (floating & 5)!=5: return "请先拖出至少一块砖块或平台"
 	if count.get("blue_spawn",0)!=1 or count.get("pink_spawn",0)!=1: return "需要小蓝和小粉各一个起点"
@@ -224,11 +236,12 @@ static func check(items: Array,floating := 0) -> String:
 	return ""
 
 static func build(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "") -> Dictionary:
-	var data := {"gems":[],"anchors":[],"lessons":[],"strengths":{},"zones":[],"paints":{},"bg":bg,"floating":floating,"theme":scenery,"skins":{},"extent":extent,"land":[],"spawn":[Vector2.ZERO,Vector2.ZERO],"springs":[],"spikes":[],"items":items}
+	var data := {"chats":[],"gems":[],"anchors":[],"lessons":[],"strengths":{},"zones":[],"paints":{},"bg":bg,"floating":floating,"theme":scenery,"skins":{},"extent":extent,"land":[],"spawn":[Vector2.ZERO,Vector2.ZERO],"springs":[],"spikes":[],"items":items}
 	for t in items:
 		var pos := Vector2(t.x,t.y)
 		if t.kind in ZONES or t.kind=="checkpoint": data.zones.append(t)
 		if t.has("skin") and t.has("flat") and t.kind not in TERRAIN and t.kind not in ART: data.strengths[pos]=t.flat
+		if t.kind=="chat": data.chats.append(t.duplicate(true))
 		if t.kind=="gem": data.gems.append(pos)
 		if t.kind=="anchor": data.anchors.append(pos+Vector2(0,42))
 		if t.kind=="lesson":

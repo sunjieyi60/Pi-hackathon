@@ -89,7 +89,7 @@ func capture(destination: int):
 	for visit in visited.values():
 		if visit.chapter>0 and visit.chapter not in chapters: chapters.append(visit.chapter)
 	var awards := []
-	for id in game.achievements.definitions:
+	for id in game.achievements.enabled:
 		var d: Dictionary = game.achievements.definitions[id]
 		if d.chapter not in chapters: continue
 		var got: bool = earned.has(id)
