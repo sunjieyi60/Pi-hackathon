@@ -176,4 +176,7 @@ func run():
 	game.set_physics_process(false)
 	check(game.cargo.objects[0].body.get_child_count()==0 and game.cargo.objects[0].body.collision_layer==0 and game.data.land.size()==1 and game.data.zones.size()==1,"zone-only movable object retains a region without adding player terrain")
 	print("FAILURES ",failures)
+	game.soundtrack.shutdown()
+	OS.delay_msec(180)
+	await process_frame
 	quit(failures)

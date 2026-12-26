@@ -92,4 +92,7 @@ func run():
 	game.cargo.update_feedback(0.3)
 	check(available.hint==0,"unpickable object has no corner cue")
 	print("FAILURES ",failures)
+	game.soundtrack.shutdown()
+	OS.delay_msec(180)
+	await process_frame
 	quit(failures)

@@ -60,6 +60,8 @@ func run():
 	sound.observe(1.0/60)
 	sound.observe(1.0/60)
 	check(count("jump")==initial+1,"jump plays once")
+	a.velocity.y = 650
+	sound.observe(1.0/60)
 	initial = count("land")
 	a.airborne = false
 	a.velocity.y = 0

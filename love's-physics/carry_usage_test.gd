@@ -88,4 +88,7 @@ func run():
 	game.cargo.tick(1.0/60)
 	check(absf(a.position.x-410)<0.1,"player passing from platform underside does not immobilize carrier")
 	print("FAILURES ",failures)
+	game.soundtrack.shutdown()
+	OS.delay_msec(180)
+	await process_frame
 	quit(failures)

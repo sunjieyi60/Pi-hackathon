@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 23
+const VERSION := 24
 # Keep replay bounded even when the connection stalls (200 ms at 60 Hz).
 const MAX_REPLAY := 12
 const EDGE_ECHO := 3
@@ -478,3 +478,4 @@ func apply_sample(state: Array,blue: Array,pink: Array):
 	game.cargo.restore(state[Field.CARGO])
 	game.actors[0].restore_pose(blue)
 	game.actors[1].restore_pose(pink)
+	game.cargo.rebase_holders()

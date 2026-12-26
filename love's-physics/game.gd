@@ -723,6 +723,7 @@ func _physics_process(dt):
 # Guest replay shares the actual movement physics. Only the host advances
 # board state, death, collectibles, checkpoints and level transitions.
 func step_motion(dt: float,predicting := false) -> bool:
+	cargo.prepare_players()
 	for j in spring_timers.size():
 		spring_timers[j] = maxf(0.0,spring_timers[j]-dt)
 	if not predicting:

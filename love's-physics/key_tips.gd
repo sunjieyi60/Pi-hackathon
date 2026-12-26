@@ -37,6 +37,6 @@ func _draw():
 			draw_string(font,at+Vector2(108,0),key,HORIZONTAL_ALIGNMENT_RIGHT,116,19,Color(ink,alpha))
 		var carry: String = prefs.caption(prefs.action(side,3))+" + "+prefs.hook(side)+" 举放"
 		draw_string(font,base+Vector2(0,270),carry,HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(ink,alpha))
-		draw_string(font,base+Vector2(0,295),"方向 + "+prefs.hook(side)+" 投掷",HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(ink,alpha))
+		draw_string(font,base+Vector2(0,295),prefs.hook(side)+" 投掷 · 方向可控",HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(ink,alpha))
 		var common: String = prefs.caption("restart")+" 重试 2s   "+prefs.caption("pause_game")+" 暂停"
 		draw_string(font,base+Vector2(0,324),common,HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(Color("657085"),alpha))
