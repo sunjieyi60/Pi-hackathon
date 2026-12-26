@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 19
+const VERSION := 20 + Maps.VERSION*1000
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
@@ -134,15 +134,48 @@ func welcome():
 		timeout = 0
 		game.waiting("已加入 · 你是小蓝，等待小粉选关\n两套键位均可用，按 "+game.prefs.caption("show_keys")+" 查看操作")
 
+func round_source(n: int) -> Dictionary:
+	if n!=0: return {"source":""}
+	var source := Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating,game.custom.bg)
+	var doc := Maps.decode(source)
+	if doc.has("error"): return {"error":"地图格式检查失败："+doc.error}
+	var error := Maps.check(doc.items,doc.floating)
+	if not error.is_empty(): return {"error":"地图可玩性检查失败："+error}
+	# Serialize the validated document so both peers load identical defaults.
+	return {"source":Maps.encode(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)}
+
 func start_round(n: int):
 	if not is_host() or partner<=1: return
+	var payload := round_source(n)
+	if payload.has("error"):
+		loading = false
+		reject_screen("房主地图无法发送："+payload.error)
+		return
 	epoch += 1
 	reset_controls()
 	loading = true
 	timeout = game.ready_timeout
-	begin.rpc_id(partner,epoch,n,game.mode==game.Mode.OPENING,Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating,game.custom.bg) if n==0 and (not game.chapter or game.custom.get("local_edit",false)) else "",game.chapter,game.crystals)
+	begin.rpc_id(partner,epoch,n,game.mode==game.Mode.OPENING,payload.source,game.chapter,game.crystals)
 	game.achievements.receive.rpc_id(partner,epoch,game.achievements.unlocked.keys(),true)
 	game.stats.sync(true)
+
+func reject_screen(reason: String):
+	loading = false
+	timeout = 0
+	game.opening.hide()
+	if game.world: game.world.hide()
+	game.art.hide()
+	game.mode = game.Mode.SELECT if is_host() else game.Mode.LOBBY
+	if is_host():
+		game.ui.menu(["重新选关","离开房间"],[game.select_level,game.title])
+	else:
+		game.ui.menu(["离开房间"],[game.title])
+	game.ui.note(reason,170,26)
+
+@rpc("any_peer","call_remote","reliable")
+func reject_map(number: int,reason: String):
+	if not from_guest() or number!=epoch: return
+	reject_screen("客机无法加载房主地图："+reason.left(180))
 
 func return_to_maps():
 	if is_host() and partner>1:
@@ -161,15 +194,15 @@ func begin(number: int,n: int,story: bool,source: String,chapter: int,mask: int)
 	if not is_guest() or number<=epoch or n<0 or n>game.LEVELS.size(): return
 	epoch = number
 	reset_controls()
-	if chapter in range(1,9) and source.is_empty():
-		game.load_chapter(chapter,story)
-		game.crystals = mask
-	elif n==0:
+	if n==0:
 		var doc := Maps.decode(source)
-		if doc.has("error") or Maps.check(doc.items,doc.floating)!="":
-			game.lost_connection.call_deferred("收到的地图校验失败")
+		var problem: String = doc.get("error","")
+		if problem.is_empty(): problem = Maps.check(doc.items,doc.floating)
+		if not problem.is_empty():
+			reject_map.rpc_id(1,epoch,problem)
+			reject_screen("房主地图加载失败："+problem+"。请确认双方使用同一版本工程。")
 			return
-		if chapter in range(1,9) and doc.theme=="story"+str(chapter):
+		if chapter in range(1,9):
 			game.custom = Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
 			game.custom.chapter = chapter
 			game.load_level(0,false,story)
