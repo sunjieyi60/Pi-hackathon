@@ -52,7 +52,9 @@ func render():
 	ui.note("丘比特　·　一路走来，你最喜欢哪一关？",155,46)
 	ui.note("左右翻看，向下确认。揭晓前再按一次向下可以改选。",260,30)
 	for i in 2:
-		var text := "小蓝　←  →  ↓" if i==0 else "小粉　A  D  S"
+		var team := "blue" if i==0 else "pink"
+		var text := "小蓝" if i==0 else "小粉"
+		for suffix in ["_left","_right","_down"]: text += "　"+game.prefs.caption(team+suffix)
 		if lan.active() and i==int(lan.is_host()): text += "　（你）"
 		var label = ui.note(text,425,38)
 		label.position.x = 250 if i==0 else 1030

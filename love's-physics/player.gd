@@ -181,6 +181,8 @@ func record_support(other):
 var hit: CollisionShape2D
 var height := HEIGHT
 var crouched := false
+var offer := 0.0
+var dot_hint := Vector2.ZERO
 var arm := Vector2.ZERO
 var clock := 0.0
 var pose := HEIGHT
@@ -230,6 +232,8 @@ func _draw():
 		var hand := Vector2(side*33-step,-h*0.37)
 		if arm != Vector2.ZERO and side == (1 if arm.x>=0 else -1):
 			hand = arm
+		elif offer*side>0 and not locked:
+			hand = hand.lerp(Vector2(side*57,-6+2*sin(clock*3)),absf(offer))
 		elif airborne and not locked:
 			hand = Vector2(side*43,-h*0.64-velocity.y*0.022)
 		draw_line(shoulder,hand,tint,13,true)

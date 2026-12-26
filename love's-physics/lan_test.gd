@@ -6,6 +6,7 @@ var timer := 0
 var failed := 0
 
 func _initialize():
+	set_meta("test_input",true)
 	host = OS.get_cmdline_user_args().has("host")
 	call_deferred("run")
 
@@ -39,10 +40,11 @@ func expect(condition: Callable,label: String):
 	await physics_frame
 
 func run():
-	create_timer(25).timeout.connect(func(): print("FAIL timeout");quit(1))
+	create_timer(45).timeout.connect(func(): print("FAIL timeout");quit(1))
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await frames(5)
 	game = current_scene
+	game.prefs.path = "res://.godot/lan_check_%s.cfg" % ("host" if host else "guest")
 	game.album.path = ""
 	game.album.cards = ConfigFile.new()
 	game.ui.buttons[1].pressed.emit()
@@ -55,7 +57,8 @@ func run():
 		await expect(func(): return game.actors[0].remaining>0,"remote lock")
 		await tap(KEY_F)
 		await expect(func(): return game.mode==game.Mode.PAUSE,"guest pause")
-		await frames(10)
+		await frames(25)
+		await expect(func(): return game.prefs.flags.circle and game.prefs.flags.springs,"host indicators unaffected")
 		game.ui.buttons[0].pressed.emit()
 		await expect(func(): return game.lan.epoch==2 and not game.lan.loading,"guest restart")
 		await expect(func(): return game.actors[0].supported,"remote head contact")
@@ -64,7 +67,8 @@ func run():
 		await expect(func(): return not game.lan.loading,"sixth ready")
 		await frames(25)
 		for i in 10:
-			await tap(KEY_R)
+			game.pause_game()
+			game.ui.buttons[1].pressed.emit()
 			await expect(func(): return game.lan.epoch==4+i and not game.lan.loading,"repeat restart")
 		await tap(KEY_7)
 		await expect(func(): return game.level==7 and not game.lan.loading,"final ready")
@@ -80,7 +84,12 @@ func run():
 		var custom: Array = game.editor.SAMPLE.duplicate(true)
 		custom.append({"kind":"spike","x":760,"y":840,"color":1})
 		custom.append({"kind":"spring","x":960,"y":840,"color":-1,"power":1390})
-		game.start_custom(custom,Vector2(5760,3240))
+		custom.append({"kind":"platform","x":2040,"y":760,"w":500,"h":60,"rotation":180})
+		custom.append({"kind":"block","x":2700,"y":480,"w":100,"h":480})
+		custom.append({"kind":"spring","x":2800,"y":680,"color":0,"power":977,"rotation":90,"fixed_power":true})
+		custom.append({"kind":"spike","x":2700,"y":600,"color":-1,"rotation":270})
+		custom.append({"kind":"decor","skin":"sky_tree","x":120,"y":680,"w":80,"h":160})
+		game.start_custom(custom,Vector2(5760,3240),"valley",false,1)
 		await expect(func(): return game.lan.epoch==16 and not game.lan.loading,"guest custom restart")
 		await frames(10)
 		game.actors[1].position = Vector2(760,840)
@@ -115,8 +124,15 @@ func run():
 		await expect(func(): return game.actors[0].remaining>0 and game.actors[1].remaining>0,"both locked")
 		await tap(KEY_ESCAPE)
 		await expect(func(): return game.mode==game.Mode.PAUSE,"pause")
+		game.prefs.open()
+		game.prefs.toggle("circle")
+		game.prefs.toggle("springs")
+		game.prefs.save()
+		await expect(func(): return not game.prefs.flags.circle and not game.prefs.flags.springs and game.prefs.flags.link,"guest local indicators")
 		await expect(func(): return game.mode==game.Mode.PLAY,"resume")
-		await tap(KEY_R)
+		key(KEY_R,true)
+		await frames(122)
+		key(KEY_R,false)
 		await expect(func(): return game.lan.epoch==2 and game.lan.last_frame>0,"fresh epoch")
 		key(KEY_RIGHT,true)
 		await tap(KEY_UP)
@@ -132,7 +148,11 @@ func run():
 		await tap(KEY_DOWN)
 		await expect(func(): return game.mode==game.Mode.CARD and game.album.record.blue==7 and game.album.record.pink==5,"guest choices")
 		await expect(func(): return game.level==0 and game.lan.last_frame>0 and game.world_width==5760 and game.data.extent.y==3240 and game.data.springs[0][3]==1390 and game.data.spikes[0][2]==1,"received custom geometry")
-		await tap(KEY_R)
+		await expect(func(): return game.data.theme=="valley" and game.data.items[-1].skin=="sky_tree" and game.data.floating==1,"network scenery and support rules")
+		await expect(func(): return game.data.land[1][4] and game.data.land[1][5]==180 and game.data.springs[1].slice(3)==[977,90,true] and game.data.spikes[1][3]==270,"network one-way and rotated devices")
+		key(KEY_R,true)
+		await frames(122)
+		key(KEY_R,false)
 		await expect(func(): return game.lan.epoch==17 and game.lan.last_frame>0,"custom synced restart")
 		await expect(func(): return game.actors[0].position.y<230,"anchor setup")
 		await tap(KEY_F)

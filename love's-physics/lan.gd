@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 3
+const VERSION := 7
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
@@ -128,7 +128,7 @@ func hello(version: int):
 func welcome():
 	if is_guest():
 		timeout = 0
-		game.waiting("已加入 · 你是小蓝，等待小粉选关\n方向键或 WASD 移动　F 或 / 固化　Q 或 , 奉献　E 或 . 钩锁")
+		game.waiting("已加入 · 你是小蓝，等待小粉选关\n两套键位均可用，按 "+game.prefs.caption("show_keys")+" 查看操作")
 
 func start_round(n: int):
 	if not is_host() or partner<=1: return
@@ -136,7 +136,7 @@ func start_round(n: int):
 	reset_controls()
 	loading = true
 	timeout = game.ready_timeout
-	begin.rpc_id(partner,epoch,n,Maps.encode(game.custom.items,game.custom.extent) if n==0 else "")
+	begin.rpc_id(partner,epoch,n,Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating) if n==0 else "")
 
 func return_to_maps():
 	if is_host() and partner>1:
@@ -157,10 +157,10 @@ func begin(number: int,n: int,source: String):
 	reset_controls()
 	if n==0:
 		var doc := Maps.decode(source)
-		if doc.has("error") or Maps.check(doc.items)!="":
+		if doc.has("error") or Maps.check(doc.items,doc.floating)!="":
 			game.lost_connection.call_deferred("收到的地图校验失败")
 			return
-		game.start_custom(doc.items,doc.extent)
+		game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating)
 	else: game.load_level(n)
 	ready_for_play.rpc_id(1,epoch)
 
@@ -181,7 +181,7 @@ func tick(dt: float):
 	if not is_host() or loading: return
 	silence += dt
 	if silence>game.input_timeout: held = 0
-	if restart and game.mode==game.Mode.PLAY:
+	if restart and game.mode in [game.Mode.PLAY,game.Mode.PAUSE]:
 		game.load_level(game.level)
 		return
 	if pause_request==1 and game.mode==game.Mode.PLAY:
@@ -195,8 +195,6 @@ func guest_controls():
 	if Input.is_action_just_pressed("pause_game") and game.mode!=game.Mode.FADE:
 		request_pause(game.mode==game.Mode.PLAY)
 	if game.mode==game.Mode.PLAY:
-		if Input.is_action_just_pressed("restart"):
-			command.rpc_id(1,epoch,2)
 		var keys := Player.read_network_keys()
 		var next := keys & Player.HELD
 		if frame%2==0 or next!=held:
@@ -215,13 +213,16 @@ func guest_controls():
 		smooth_steps -= 1
 		game.follow()
 
+func request_retry():
+	if partner==1: command.rpc_id(1,epoch,2)
+
 func request_pause(value: bool):
 	command.rpc_id(1,epoch,int(value))
 
 @rpc("any_peer","call_remote","reliable")
 func command(number: int,value: int):
 	if not from_guest() or loading or epoch!=number: return
-	if value==2 and game.mode==game.Mode.PLAY:
+	if value==2 and game.mode in [game.Mode.PLAY,game.Mode.PAUSE]:
 		restart = true
 	elif value in [0,1]:
 		pause_request = value

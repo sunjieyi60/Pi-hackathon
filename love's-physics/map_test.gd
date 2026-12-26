@@ -5,6 +5,7 @@ var ed
 var failed := 0
 
 func _initialize():
+	set_meta("test_input",true)
 	call_deferred("run")
 
 func frames(n):
@@ -34,8 +35,8 @@ func click(control):
 
 func draw_item(index,a,b):
 	await click(ed.buttons[index])
-	mouse(ed.BOARD.position+a*ed.SCALE,true)
-	mouse(ed.BOARD.position+b*ed.SCALE,false)
+	mouse(ed.BOARD.position+ed.pan+a*ed.zoom,true)
+	mouse(ed.BOARD.position+ed.pan+b*ed.zoom,false)
 	await frames(3)
 
 func find_button(node,title):
@@ -175,6 +176,10 @@ func run():
 	await frames(45)
 	check(ed.visible and game.mode==game.Mode.EDITOR,"playthrough by movement")
 	await test_large_map()
+	await test_guides()
+	await test_properties()
+	await test_preferences()
+	await test_retry()
 	print("FAILURES ",failed)
 	quit(failed)
 
@@ -199,15 +204,15 @@ func test_large_map():
 	dim[0].text = "5760"
 	dim[1].text = "3240"
 	await click(find_button(ed.modal,"应用并适配"))
-	check(ed.extent==Vector2(5760,3240) and ed.zoom==0.25,"map resize")
+	check(ed.extent==Vector2(5760,3240) and is_equal_approx(ed.zoom,0.2),"map resize")
 	ed.undo()
 	check(ed.extent==Maps.DEFAULT_SIZE,"undo map resize")
 	ed.redo()
-	var origin: Vector2 = ed.BOARD.position
-	var mid := origin+Vector2(400,300)
+	var origin: Vector2 = ed.BOARD.position+ed.pan
+	var mid := origin+0.8*Vector2(400,300)
 	mouse(mid,true,MOUSE_BUTTON_WHEEL_UP)
 	mouse(mid,false,MOUSE_BUTTON_WHEEL_UP)
-	check(ed.zoom>0.25 and ((mid-origin-ed.pan)/ed.zoom).distance_to(Vector2(1600,1200))<0.01,"wheel around pointer")
+	check(ed.zoom>0.2 and ((mid-ed.BOARD.position-ed.pan)/ed.zoom).distance_to(Vector2(1600,1200))<0.01,"wheel around pointer")
 	var start: Vector2 = ed.pan
 	mouse(mid,true,MOUSE_BUTTON_MIDDLE)
 	motion(mid+Vector2(80,60))
@@ -215,19 +220,19 @@ func test_large_map():
 	check(ed.pan.distance_to(start+Vector2(80,60))<0.01,"middle pan")
 	ed.fit_map()
 	await click(ed.buttons[0])
-	mouse(origin+Vector2(20,160),true)
-	mouse(origin+Vector2(110,205),false)
+	mouse(origin+0.8*Vector2(20,160),true)
+	mouse(origin+0.8*Vector2(110,205),false)
 	await frames(3)
 	check(ed.selected.size()==2,"select both spawns")
-	mouse(origin+Vector2(40,200),true)
-	mouse(origin+Vector2(90,200),false)
+	mouse(origin+0.8*Vector2(40,200),true)
+	mouse(origin+0.8*Vector2(90,200),false)
 	check(ed.items[1].x==360 and ed.items[2].x==520,"group move")
 	ed.undo()
 	check(ed.items[1].x==160 and ed.items[2].x==320,"group undo")
-	mouse(origin+Vector2(0,130),true)
-	mouse(origin+Vector2(500,300),false)
+	mouse(origin+0.8*Vector2(0,130),true)
+	mouse(origin+0.8*Vector2(500,300),false)
 	await shortcut(KEY_C)
-	motion(origin+Vector2(1160,630))
+	motion(origin+0.8*Vector2(1160,630))
 	await shortcut(KEY_V)
 	check(ed.items.size()==5 and ed.selected.size()==1 and ed.items[-1].x>3000,"paste across screens without duplicating markers")
 	check(not ed.set_extent(Maps.DEFAULT_SIZE),"prevent cropping")
@@ -239,7 +244,7 @@ func test_large_map():
 	ed.commit(ed.items+[pad])
 	ed.selected = [0,5]
 	await shortcut(KEY_C)
-	motion(origin+Vector2(720,360))
+	motion(origin+0.8*Vector2(720,360))
 	await shortcut(KEY_V)
 	check(ed.selected.size()==2 and ed.items[-1].skin=="pad_neutral" and ed.items[-1].x-ed.items[-2].x==480,"group paste with properties")
 	ed.undo()
@@ -268,3 +273,270 @@ func test_large_map():
 	game.actors[0].position.y = 3400
 	await frames(2)
 	check(game.mode==game.Mode.FADE,"fall beyond custom height")
+
+func tap_key(code):
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await frames(1)
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await frames(2)
+
+func test_guides():
+	ed.enter()
+	ed.restore(ed.SAMPLE.duplicate(true),"")
+	await draw_item(10,Vector2(60,720),Vector2(460,760))
+	check(ed.items[-1].kind=="platform","one way editor")
+	await draw_item(1,Vector2(520,240),Vector2(600,680))
+	var count: int = ed.items.size()
+	for j in 3:
+		await draw_item(1,Vector2(520,240),Vector2(600,680))
+	check(ed.items.size()==count,"no repeated brick")
+	var old := JSON.stringify({"version":2,"width":1920,"height":1080,"items":[ed.items[-1],ed.items[-1]]})
+	check(Maps.decode(old).items.size()==1,"v2 repeated blocks consolidated")
+	var conflict: Array = ed.items.duplicate(true)
+	conflict.append(ed.items[-1].duplicate())
+	check(not ed.commit(conflict) and ed.items.size()==count,"duplicate paste rejected")
+	await click(ed.buttons[7])
+	await click(ed.rotate_button)
+	ed.strength.text = "977"
+	ed.strength.text_changed.emit("977")
+	await draw_item(7,Vector2(614,400),Vector2(614,400))
+	check(ed.items[-1].rotation==90 and ed.items[-1].power==977 and ed.items[-1].x==600,"wall snap custom speed")
+	await draw_item(8,Vector2(610,600),Vector2(610,600))
+	check(ed.validate_map(),"rotated mounts")
+	var doc := Maps.decode(Maps.encode(ed.items))
+	check(doc.items==ed.items,"rotation round trip")
+	ed.select_tool(0)
+	await frames(2)
+	await shot("devices")
+	ed.play()
+	await frames(42)
+	await tap_key(KEY_TAB)
+	check(game.show_keys and game.tips.visible,"tab expand")
+	var original: Vector2 = game.actors[0].position
+	game.actors[0].position = Vector2(110,440)
+	await frames(10)
+	check(game.tips.overlap(0) and game.tips.opacity[0]<0.5 and game.tips.opacity[1]>0.8,"tips fade without moving")
+	game.actors[0].position = original
+	await shot("keys")
+	await tap_key(KEY_TAB)
+	check(not game.show_keys and not game.tips.visible,"tab collapse")
+	await tap_key(KEY_UP)
+	await frames(23)
+	check(game.actors[0].position.y<710,"jump through")
+	await frames(45)
+	check(absf(game.actors[0].position.y-720)<1 and game.actors[0].is_on_floor(),"land on one way")
+	game.actors[0].position = Vector2(632,440)
+	await frames(3)
+	check(game.actors[0].velocity.x>800,"wall launch")
+	game.actors[0].position = Vector2(642,640)
+	game.actors[0].velocity = Vector2.ZERO
+	await frames(2)
+	check(game.mode==game.Mode.FADE,"wall spike death")
+	for deg in [0,90,180,270]:
+		var n: Vector2 = Maps.NORMALS[int(deg/90.0)]
+		var pos := Vector2(900,450)
+		var face_center := pos-n*40
+		var b := {"kind":"block","x":int(face_center.x)-40,"y":int(face_center.y)-40,"w":80,"h":80}
+		var spring := {"kind":"spring","x":900,"y":450,"color":-1,"power":888,"rotation":deg}
+		var level: Array = ed.SAMPLE.duplicate(true)
+		level.append(b)
+		level.append(spring)
+		check(Maps.check(level)=="","mount %d"%deg)
+		game.start_custom(level)
+		var blue = game.actors[0]
+		blue.position = pos+Vector2(0,42)+n*(32 if n.x!=0 else 42)
+		await frames(3)
+		check(blue.velocity.dot(n)>710,"impulse %d"%deg)
+		if deg==0:
+			var peak: float = blue.position.y
+			for i in 32:
+				await frames(1)
+				peak = minf(peak,blue.position.y)
+			check(absf(450-peak-game.launch_distance(888))<1,"discrete apex")
+		var body := Rect2(pos+n*25-Vector2(8,8),Vector2(16,16))
+		check(Maps.hit([900,450,0,deg],0,body) and not Maps.hit([900,450,0,deg],1,body),"spike face %d"%deg)
+	var all_on_platform: Array = ed.SAMPLE.duplicate(true)
+	all_on_platform[0].kind = "platform"
+	all_on_platform.append({"kind":"spring","x":600,"y":840,"color":-1,"power":1122})
+	all_on_platform.append({"kind":"spike","x":880,"y":840,"color":0})
+	check(Maps.check(all_on_platform)=="","platform supports markers")
+	game.start_custom(all_on_platform,Vector2(1920,1080))
+	await frames(45)
+	check(game.actors[0].is_on_floor() and game.actors[1].is_on_floor(),"spawn on platform")
+	game.actors[0].position.x = 600
+	await frames(3)
+	check(game.actors[0].velocity.y< -950,"platform spring")
+	game.load_level(3)
+	game.actors[1].position = Vector2(1100,590)
+	game.actors[0].position = Vector2(1000,810)
+	await frames(48)
+	check(game.actors[1].offer< -0.8 and game.helper<0 and game.actors[1].arm==Vector2.ZERO,"passive gesture only")
+	Input.action_press("pink_down")
+	await frames(15)
+	check(game.actors[1].dot_hint.distance_to(Vector2(1060,590+game.reach_height))<1,"ledge threshold")
+	await shot("reach")
+	Input.action_release("pink_down")
+	game.load_level(7)
+	await tap_key(KEY_SLASH)
+	await frames(40)
+	var high = game.actors[0]
+	var low = game.actors[1]
+	low.position = high.position+Vector2(-300,-90)
+	check(not game.can_hook(1),"cannot hook above")
+	await tap_key(KEY_E)
+	check(game.swinger==-1,"blocked input above")
+	low.position = high.position+Vector2(-300,130)
+	low.velocity = Vector2.ZERO
+	await frames(3)
+	check(game.can_hook(1),"can hook below")
+	await shot("hookrange")
+	await tap_key(KEY_E)
+	low.position = high.position+Vector2(-300,-80)
+	low.velocity = Vector2.ZERO
+	await frames(3)
+	check(game.swinger==1,"connected rope may cross above")
+	game.load_level(1)
+	game.actors[0].position.x = 40
+	game.actors[1].position.x = 1880
+	await frames(40)
+	await shot("border")
+
+func test_properties():
+	ed.enter()
+	var content: Array = ed.SAMPLE.duplicate(true)
+	content.append({"kind":"block","x":400,"y":200,"w":100,"h":520})
+	content.append({"kind":"spring","x":500,"y":420,"rotation":90,"power":1210,"fixed_power":true,"color":0})
+	content.append({"kind":"platform","x":860,"y":380,"w":60,"h":340})
+	ed.restore(content,"selection")
+	await draw_item(0,Vector2(520,420),Vector2(520,420))
+	check(ed.properties.visible and ed.strength.text=="1210" and ed.angle==90 and ed.tint==0,"inspect spring")
+	await click(ed.colors[1])
+	check(ed.selected==[5] and ed.tool==0 and ed.items[5].color==1,"edit selected tint")
+	ed.strength.grab_focus()
+	ed.strength.text = "1425"
+	ed.strength.text_changed.emit("1425")
+	await tap_key(KEY_ENTER)
+	check(ed.items[5].power==1425 and ed.items[5].fixed_power,"edit selected speed")
+	await click(ed.rotate_button)
+	check(ed.items[5].rotation==180 and ed.selected==[5],"edit selected direction")
+	ed.undo()
+	check(ed.items[5].rotation==90 and ed.items[5].power==1425,"undo property")
+	await draw_item(0,Vector2(880,460),Vector2(880,460))
+	await click(ed.rotate_button)
+	check(ed.tool==0 and ed.items[6].rotation==90,"rotate platform")
+	ed.coordinates[0].text = "900"
+	await click(find_button(ed,"应用位置"))
+	check(ed.items[6].x==900 and ed.items[6].w==60,"edit coordinates")
+	var loaded := Maps.decode(Maps.encode(ed.items))
+	check(loaded.items[6].rotation==90,"platform round trip")
+	await click(ed.rotate_button)
+	await click(ed.rotate_button)
+	await draw_item(0,Vector2(520,420),Vector2(520,420))
+	await shot("inspector")
+	var points: PackedVector2Array = ed.paths.trace(Vector2(500,420),90,1425,game)
+	check(points.size()>3 and points[-1].y>420 and absf(points[-1].x-836)<0.5,"arc hits oriented barrier")
+	game.start_custom(ed.items,ed.extent)
+	ed.hide()
+	var a = game.actors[1]
+	a.position = Vector2(532,462)
+	await frames(18)
+	check(absf(a.position.x-868)<1,"real arc stops at barrier")
+	check(absf(a.position.x-32-points[-1].x)<1,"preview matches wall contact")
+	var path = ed.paths
+	path.prepare([[600,1100,360,40,false,0]],ed.extent,game)
+	var vertical = path.trace(Vector2(820,720),0,1450,game)
+	check(is_equal_approx(vertical[-1].y,484.0),"ceiling limits trajectory")
+	path.prepare([[600,1100,360,40,true,0]],ed.extent,game)
+	check(path.trace(Vector2(820,720),0,1450,game)[-1].y<360,"trajectory passes one way")
+	for deg in [0,90,180,270]:
+		var world: Array = ed.SAMPLE.duplicate(true)
+		world.append({"kind":"platform","x":820,"y":360,"w":160,"h":160,"rotation":deg})
+		game.start_custom(world)
+		var body = game.actors[0]
+		var n: Vector2 = Maps.NORMALS[int(deg/90.0)]
+		var face := Vector2(900,440)+n*80
+		var half := Vector2(32,42)
+		body.position = face+n*(half.dot(n.abs())+15)+Vector2(0,42)
+		await frames(1)
+		var stop = body.move_and_collide(-n*50)
+		check(stop!=null,"solid face %d"%deg)
+		body.position = face-n*(half.dot(n.abs())+15)+Vector2(0,42)
+		var pass_through = body.move_and_collide(n*130)
+		check(pass_through==null,"pass face %d"%deg)
+	check(game.wall_dot(980,360,1)==Vector2.ZERO,"no dot on empty side")
+	game.data.land = [[200,400,350,40,false,0]]
+	check(game.wall_dot(400,350,1)==Vector2(400,389),"dot clamped to short wall")
+
+func test_preferences():
+	game.title()
+	var prefs = game.prefs
+	prefs.path = "res://.godot/test_preferences.cfg"
+	await click(find_button(game.ui,"设置"))
+	check(prefs.visible,"open settings")
+	await click(prefs.buttons["pink_left"])
+	await tap_key(KEY_D)
+	check(prefs.draft.pink_left==KEY_D and prefs.draft.pink_right==KEY_A,"binding conflict swaps")
+	await click(find_button(prefs,"恢复默认"))
+	await click(prefs.buttons["blue_hook"])
+	await tap_key(KEY_K)
+	await click(prefs.buttons["pink_jump"])
+	await tap_key(KEY_T)
+	await click(prefs.buttons["show_keys"])
+	await tap_key(KEY_H)
+	await click(prefs.tabs[1])
+	check(prefs.pages[1].visible and not prefs.pages[0].visible,"settings pages")
+	for id in ["springs","link","circle"]: await click(prefs.buttons[id])
+	await shot("prefs")
+	await click(find_button(prefs,"保存设置"))
+	check(not prefs.visible and not prefs.flags.circle and not prefs.flags.link and not prefs.flags.springs,"save independent guides")
+	prefs.keys = {}
+	prefs.load_local()
+	check(prefs.keys.blue_hook==KEY_K and prefs.keys.show_keys==KEY_H and not prefs.flags.springs,"load local options")
+	game.load_level(5)
+	await frames(4)
+	await tap_key(KEY_H)
+	check(game.tips.visible and game.art.hint_text(1,2).contains("T"),"rebound guide and lesson")
+	await tap_key(KEY_F)
+	await tap_key(KEY_K)
+	check(game.swinger==0 and game.art.hook_prompt(0).contains("K"),"rebound hook")
+	await tap_key(KEY_ESCAPE)
+	await click(find_button(game.ui,"设置"))
+	await click(prefs.tabs[1])
+	await click(prefs.buttons["circle"])
+	await click(find_button(prefs,"取消"))
+	check(game.mode==game.Mode.PAUSE and not prefs.flags.circle,"cancel settings from pause")
+	await click(find_button(game.ui,"设置"))
+	await click(find_button(prefs,"恢复默认"))
+	await click(find_button(prefs,"保存设置"))
+	check(prefs.flags.springs and prefs.flags.circle and prefs.flags.link and prefs.keys.blue_hook==KEY_PERIOD,"defaults restored")
+
+func test_retry():
+	game.load_level(2)
+	var initial = game.world
+	Input.action_press("restart")
+	await frames(110)
+	check(game.world==initial and game.retry_elapsed>1.6,"hold under two seconds")
+	Input.action_release("restart")
+	await frames(3)
+	check(game.retry_elapsed==0 and game.world==initial,"cancel retry")
+	Input.action_press("restart")
+	await frames(122)
+	check(not is_instance_valid(initial) and game.level==2,"hold triggers restart")
+	var once = game.world
+	await frames(123)
+	check(game.world==once,"one retry per hold")
+	Input.action_release("restart")
+	await frames(3)
+	game.pause_game()
+	await frames(3)
+	await shot("pause")
+	check(game.ui.buttons.all(func(b): return b.position.x==755),"centered pause")
+	await click(game.ui.buttons[1])
+	check(not is_instance_valid(once) and game.mode==game.Mode.PLAY,"instant menu retry")

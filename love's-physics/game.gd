@@ -122,20 +122,65 @@ var rope_length := 0.0
 var original_rope := 0.0
 var linked_time := 0.0
 var goal_ready := false
+var prefs := preload("res://preferences.gd").new()
+var show_keys := false
+const RETRY_TIME := 2.0
+var retry_elapsed := 0.0
+var retry_latched := false
+var retry_meter := Control.new()
+var tips := preload("res://key_tips.gd").new()
+
+const Valley = preload("res://valley.gd")
+var soundtrack := preload("res://valley_audio.gd").new()
 
 func _ready():
+	add_child(soundtrack)
 	preload("res://tuning.gd").load_settings(self)
 	add_child(camera)
 	add_child(art)
 	add_child(ui)
 	ui.add_child(editor)
+	ui.add_child(tips)
+	ui.add_child(retry_meter)
+	retry_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	retry_meter.draw.connect(draw_retry)
+	ui.add_child(prefs)
+	tips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lan.name = "Lan"
 	add_child(lan)
 	album.name = "Album"
 	add_child(album)
 	title()
 
+func _input(event):
+	if prefs.visible and event is InputEventKey:
+		prefs.handle(event)
+		get_viewport().set_input_as_handled()
+		return
+	if mode==Mode.PLAY and event.is_action_pressed("show_keys"):
+		show_keys = not show_keys
+		get_viewport().set_input_as_handled()
+
+func _process(dt):
+	tips.visible = mode==Mode.PLAY and show_keys
+	if mode!=Mode.PLAY: return
+	art.wind += dt
+	for i in 2:
+		var a = actors[i]
+		var edge := ledge(i)
+		a.dot_hint = Vector2.ZERO
+		var goal := 0.0
+		if not edge.is_empty():
+			var side: float = edge[1]
+			if a.crouched:
+				a.dot_hint = wall_dot(edge[0],edge[2],side)
+			elif absf(actors[1-i].position.x-edge[0])<220:
+				goal = side
+		a.offer = move_toward(a.offer,goal,dt*2.3)
+
 func title():
+	prefs.hide()
+	show_keys = false
 	lan.close()
 	editor.hide()
 	album.completed.clear()
@@ -146,9 +191,9 @@ func title():
 	actors.clear()
 	art.hide()
 	if album.cards.has_section("runs") and not album.cards.get_section_keys("runs").is_empty():
-		ui.menu(["开始","局域网双人","我们的收藏","地图编辑器","退出"],[select_level,lobby,album.browse,editor.enter,get_tree().quit])
+		ui.menu(["开始","局域网双人","我们的收藏","地图编辑器","设置","退出"],[select_level,lobby,album.browse,editor.enter,prefs.open,get_tree().quit])
 	else:
-		ui.menu(["开始","局域网双人","地图编辑器","退出"],[select_level,lobby,editor.enter,get_tree().quit])
+		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,get_tree().quit])
 
 func lobby(message := ""):
 	lan.close()
@@ -172,24 +217,65 @@ func select_level():
 		names.append("%02d" % (i+1))
 		actions.append(load_level.bind(i+1))
 	ui.menu(names,actions)
-	ui.add_button("自制地图",editor.browse,489)
+	ui.add_button(Valley.TITLE,play_valley,410)
+	ui.buttons[-1].position.x = 1270
+	ui.add_button("自制地图",editor.browse,562)
 	ui.buttons[-1].position.x = 1270
 	if lan.is_host():
 		ui.note("已连接 · 你是小粉　请选择关卡",2,28)
 
 func pause_game():
 	mode = Mode.PAUSE
-	ui.menu(["继续","回到标题" if not lan.active() else "离开房间"],[request_resume,title],true)
+	retry_elapsed = 0.0
+	retry_meter.queue_redraw()
+	var names := ["继续","重试","设置"]
+	var actions := [request_resume,retry_now,prefs.open]
 	if level==0 and editor.testing:
-		ui.menu(["继续","返回编辑器"],[request_resume,editor.enter],true)
-	elif level==0 and not lan.active():
-		ui.menu(["继续","自制地图","回到标题"],[request_resume,editor.browse,title],true)
+		names.append("返回编辑器")
+		actions.append(editor.enter)
+	else:
+		if level==0 and not lan.active():
+			names.append("自制地图")
+			actions.append(editor.browse)
+		names.append("离开房间" if lan.active() else "回到标题")
+		actions.append(title)
+	ui.menu(names,actions,true)
 	if lan.active() and lan.partner>0:
 		var link = lan.peer.get_peer(lan.partner)
 		if link:
 			var ping = link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
-			ui.note(("房主 · 小粉" if lan.is_host() else "客人 · 小蓝")+"　　往返延迟 %d ms" % ping,285,32)
+			ui.note(("房主 · 小粉" if lan.is_host() else "客人 · 小蓝")+"　　往返延迟 %d ms" % ping,133,32)
 	lan.sync_pause(true)
+
+func retry_now():
+	if mode not in [Mode.PLAY,Mode.PAUSE]: return
+	if lan.is_guest():
+		lan.request_retry()
+	else:
+		load_level(level)
+
+func update_retry(dt: float) -> bool:
+	var pressed := Input.is_action_pressed("restart")
+	if not pressed: retry_latched = false
+	if mode!=Mode.PLAY or not pressed or retry_latched or lan.loading:
+		if retry_elapsed>0:
+			retry_elapsed = 0
+			retry_meter.queue_redraw()
+		return false
+	retry_elapsed += dt
+	retry_meter.queue_redraw()
+	if retry_elapsed+0.00001<RETRY_TIME: return false
+	retry_latched = true
+	retry_elapsed = 0.0
+	retry_now()
+	return true
+
+func draw_retry():
+	if retry_elapsed<0.12 or mode!=Mode.PLAY: return
+	var label := prefs.caption("restart")+"  重试　%.1f s" % (RETRY_TIME-retry_elapsed)
+	retry_meter.draw_rect(Rect2(808,960,304,80),Color("252d43dd"))
+	retry_meter.draw_string(ui.font,Vector2(808,1008),label,HORIZONTAL_ALIGNMENT_CENTER,304,25,Color.WHITE)
+	retry_meter.draw_rect(Rect2(808,1033,304*retry_elapsed/RETRY_TIME,7),PINK)
 
 func request_resume():
 	if lan.is_guest():
@@ -198,15 +284,24 @@ func request_resume():
 		resume()
 
 func resume():
+	prefs.hide()
 	ui.clear_menu()
 	mode = Mode.PLAY
 	lan.sync_pause(false)
 
-func start_custom(items: Array,extent := Maps.DEFAULT_SIZE):
-	custom = Maps.build(items,extent)
+func play_valley():
+	start_custom(Valley.build(),Valley.SIZE,"valley",true)
+
+func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",featured := false,floating := 0):
+	custom = Maps.build(items,extent,scenery,floating)
+	custom.featured = featured
 	load_level(0)
 
 func load_level(n: int):
+	retry_elapsed = 0.0
+	retry_latched = Input.is_action_pressed("restart")
+	retry_meter.queue_redraw()
+	prefs.hide()
 	if world:
 		world.free()
 	level = n
@@ -235,9 +330,14 @@ func load_level(n: int):
 		floor_body.collision_mask = 0
 		var shape := CollisionShape2D.new()
 		shape.shape = RectangleShape2D.new()
-		var depth: float = p[3] if p.size()>3 else 900
-		shape.shape.size = Vector2(p[1]-p[0],depth)
-		shape.position = Vector2((p[0]+p[1])*0.5,p[2]+depth/2)
+		var rect := Maps.collider(p)
+		shape.position = rect.get_center()
+		shape.shape.size = rect.size
+		if p.size()>4 and p[4]:
+			shape.one_way_collision = true
+			shape.one_way_collision_margin = 2
+			shape.rotation = deg_to_rad(p[5])
+			if p[5] in [90,270]: shape.shape.size = Vector2(rect.size.y,rect.size.x)
 		floor_body.add_child(shape)
 		world.add_child(floor_body)
 	actors = [Player.new("blue",BLUE,data.spawn[0]),Player.new("pink",PINK,data.spawn[1])]
@@ -278,6 +378,8 @@ func follow():
 
 func at_goal(i: int) -> bool:
 	var delta: Vector2 = actors[i].position - (data.goals[i] if data.has("goals") else data.goal)
+	if Maps.free_placement("goal",data.get("floating",0)):
+		return absf(delta.x)<=110 and delta.y>=-164 and delta.y<=actors[i].height
 	return absf(delta.x) <= 110 and absf(delta.y) < 1
 
 func transition(target: int):
@@ -289,6 +391,10 @@ func transition(target: int):
 
 func _physics_process(dt):
 	lan.tick(dt)
+	if prefs.visible or prefs.block_tick:
+		prefs.block_tick = false
+		return
+	if update_retry(dt): return
 	if mode==Mode.EDITOR:
 		if Input.is_action_just_pressed("pause_game"): editor.cancel()
 		return
@@ -317,7 +423,12 @@ func _physics_process(dt):
 				if editor.testing: editor.enter("试玩成功　·　已返回编辑器")
 				else:
 					lan.return_to_maps()
-					editor.browse()
+					if data.get("featured",false):
+						world.hide()
+						art.hide()
+						ui.veil.color.a = 0
+						select_level()
+					else: editor.browse()
 			elif destination > LEVELS.size():
 				album.finish()
 				ui.panel.modulate.a = 0
@@ -331,9 +442,6 @@ func _physics_process(dt):
 		if level!=0 and Input.is_action_just_pressed("level_" + str(n)):
 			load_level(n)
 			return
-	if Input.is_action_just_pressed("restart"):
-		load_level(level)
-		return
 	actors[0].keys = lan.take_input() if lan.is_host() else Player.read_keys("blue")
 	actors[1].keys = Player.read_network_keys() if lan.is_host() else Player.read_keys("pink")
 	intro += dt
@@ -396,38 +504,66 @@ func _physics_process(dt):
 		transition(level+1)
 	follow()
 
+# Shared edge geometry. The passive gesture never changes collision or starts a lift.
+func wall_dot(x: float,top: float,side: float) -> Vector2:
+	var target := top+reach_height
+	var best := top
+	for p in data.land:
+		var wall := Maps.collider(p)
+		if absf((wall.end.x if side>0 else wall.position.x)-x)>0.1: continue
+		if wall.position.y>target or wall.end.y<=top: continue
+		var y := minf(target,wall.end.y-1)
+		if y<=best: continue
+		var exposed := true
+		for neighbor in data.land:
+			if Maps.collider(neighbor).has_point(Vector2(x+side,y)):
+				exposed = false
+				break
+		if exposed: best = y
+	return Vector2(x,best) if best>top else Vector2.ZERO
+
+func ledge(i: int) -> Array:
+	if helper>=0 or holder>=0 or swinger>=0: return []
+	var high = actors[i]
+	var low = actors[1-i]
+	var delta: Vector2 = low.position-high.position
+	if high.remaining>0 or delta.y<25 or absf(delta.x)<1: return []
+	var side := signf(delta.x)
+	for p in data.land:
+		if p.size()>4 and p[4] and p[5]!=0: continue
+		var edge: float = p[1] if side>0 else p[0]
+		if absf(high.position.y-p[2])>1 or absf(high.position.x-edge)>72: continue
+		if (low.position.x-edge)*side<Player.HALF-1: continue
+		if (high.position.x-edge)*side>Player.HALF: continue
+		return [edge,side,p[2]]
+	return []
+
 func try_reach():
 	for i in 2:
 		var high = actors[i]
 		var low = actors[1-i]
 		high.arm = Vector2.ZERO
-		if not high.crouched or not high.is_on_floor():
-			continue
+		if not high.crouched or not high.is_on_floor(): continue
+		var info := ledge(i)
+		if info.is_empty(): continue
+		var edge: float = info[0]
+		var side: float = info[1]
 		var delta: Vector2 = low.position-high.position
-		var side := signf(delta.x)
-		if delta.y < 25:
+		high.facing = int(side)
+		high.arm = Vector2(edge-high.position.x+side*12,20+sin(high.clock*5)*4)
+		if low.remaining>0 or delta.y>reach_height or absf(delta.x)>reach_width or absf(low.position.x-edge)>78:
 			continue
-		for p in data.land:
-			var edge: float = p[1] if side > 0 else p[0]
-			if absf(high.position.y-p[2])>1 or absf(high.position.x-edge)>72:
-				continue
-			if (low.position.x-edge)*side < Player.HALF-1:
-				continue
-			high.facing = int(side)
-			high.arm = Vector2(edge-high.position.x+side*12,20+sin(high.clock*5)*4)
-			if low.remaining>0 or delta.y>reach_height or absf(delta.x)>reach_width or absf(low.position.x-edge)>78:
-				continue
-			helper = i
-			pull_time = 0
-			origin = low.position
-			brace = high.position
-			landing = Vector2(edge-side*44,p[2])
-			for a in actors:
-				a.velocity = Vector2.ZERO
-				a.supported = false
-				a.clear_head_jump()
-			low.set_crouch(false)
-			return
+		helper = i
+		pull_time = 0
+		origin = low.position
+		brace = high.position
+		landing = Vector2(edge-side*44,info[2])
+		for a in actors:
+			a.velocity = Vector2.ZERO
+			a.supported = false
+			a.clear_head_jump()
+		low.set_crouch(false)
+		return
 
 func lift(dt):
 	var high = actors[helper]
@@ -448,23 +584,50 @@ func lift(dt):
 		helper = -1
 
 # Saved maps keep stable preset IDs even when a designer retunes launch speeds.
-func spring_speed(preset: int) -> float:
-	return [center_launch,left_launch,right_launch][Maps.POWERS.find(preset)]
+func spring_speed(preset: int,fixed := false) -> float:
+	var slot := Maps.POWERS.find(preset)
+	if fixed or slot<0: return float(preset)
+	return [center_launch,left_launch,right_launch][slot]
+
+func pad_speed(pad: Array,j: int) -> float:
+	if pad.size()==3: return [center_launch,left_launch,right_launch][j]
+	return spring_speed(pad[3],pad.size()>5 and pad[5])
+
+func launch_distance(v: float) -> float:
+	# walk() updates velocity before displacement. Count positive ascent ticks.
+	var dt := 1.0/Engine.physics_ticks_per_second
+	var ticks := floorf(v/(gravity*dt))
+	return maxf(0,ticks*dt*(v-gravity*dt*(ticks+1)*0.5))
 
 func spring(i: int):
 	var a = actors[i]
-	if a.remaining>0 or not a.is_on_floor() or a.velocity.y<0:
-		return
+	if a.remaining>0: return
 	for j in data.springs.size():
 		var pad = data.springs[j]
-		if (pad[2]!=-1 and i!=pad[2]) or spring_timers[j]>0.00001:
-			continue
-		if absf(a.position.x-pad[0])<=SPRING_HALF_WIDTH and absf(a.position.y-pad[1])<1:
-			spring_timers[j] = spring_cooldown
-			a.set_crouch(false)
-			a.velocity.y = -spring_speed(pad[3]) if pad.size()>3 else -[center_launch,left_launch,right_launch][j]
-			a.launched = true
-			return
+		if (pad[2]!=-1 and i!=pad[2]) or spring_timers[j]>0.00001: continue
+		var deg: int = pad[4] if pad.size()>4 else 0
+		var n: Vector2 = Maps.NORMALS[int(deg/90.0)]
+		var center: Vector2 = a.position-Vector2(0,a.height/2)
+		var gap: Vector2 = center-Vector2(pad[0],pad[1])
+		var half := Vector2(Player.HALF,a.height/2)
+		var distance := gap.dot(n)-half.dot(n.abs())
+		if Maps.free_placement("spring",data.get("floating",0)):
+			if distance< -maxf(1,-a.velocity.dot(n)/Engine.physics_ticks_per_second) or distance>18 or a.velocity.dot(n)>0: continue
+			if absf(gap.dot(n.orthogonal()))>SPRING_HALF_WIDTH+half.dot(n.orthogonal().abs())-2: continue
+		elif deg==0:
+			if not a.is_on_floor() or a.velocity.y<0 or absf(distance)>=1 or absf(gap.x)>SPRING_HALF_WIDTH: continue
+		else:
+			if distance< -1 or distance>18 or a.velocity.dot(n)>gravity/Engine.physics_ticks_per_second+0.1: continue
+			if absf(gap.dot(n.orthogonal()))>=SPRING_HALF_WIDTH+half.dot(n.orthogonal().abs())-2: continue
+		spring_timers[j] = spring_cooldown
+		if a.can_stand(): a.set_crouch(false)
+		if swinger==i: detach()
+		var v := pad_speed(pad,j)
+		a.velocity += n*(v-a.velocity.dot(n))
+		if n.x!=0: a.momentum = true
+		a.launched = true
+		a.clear_head_jump()
+		return
 
 func send_wave(i: int):
 	var source = actors[i]
@@ -493,7 +656,7 @@ func can_hook(i: int) -> bool:
 		return false
 	var a = actors[i]
 	var anchor = actors[1-i]
-	return a.remaining<=0 and anchor.remaining>0 and a.position.distance_to(anchor.position)<=hook_range
+	return a.remaining<=0 and anchor.remaining>0 and a.position.y>=anchor.position.y-0.1 and a.position.distance_to(anchor.position)<=hook_range
 
 func reset_rope():
 	rope_length = 0

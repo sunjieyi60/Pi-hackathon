@@ -3,6 +3,7 @@ extends Node2D
 @onready var game = get_parent()
 var alpha := 0.0
 var hint := 0
+var paths := preload("res://spring_path.gd").new()
 const HINTS := [
 	["爱是包容","按住 ↓  +  →  蹲行","按住 S  +  A  蹲行"],
 	["爱是支持","站在蓝色爱心下，托住队友","D + W 跳上蓝色头顶，再按 W 跳上高台"],
@@ -53,18 +54,80 @@ func update_hint(dt: float):
 		hint = next
 	alpha = move_toward(alpha,1.0 if next==hint and hint>=0 else 0.0,dt*game.hint_rate)
 
+const KEY_TAGS := {"A":"pink_left","D":"pink_right","W":"pink_jump","S":"pink_down","F":"pink_lock","Q":"pink_wave","E":"hook","←":"blue_left","→":"blue_right","↑":"blue_jump","↓":"blue_down","/":"blue_lock"}
+
+func hint_text(index: int,row: int) -> String:
+	var output := ""
+	for ch in HINTS[index][row]:
+		output += game.prefs.caption(KEY_TAGS[ch]) if ch in KEY_TAGS else ch
+	return output
+
 func hook_prompt(i: int) -> String:
-	var key := "E 或 [ . ]" if game.lan.active() else ("[ . ]" if i==0 else "E")
+	var key: String = game.prefs.hook(1-i)
+	if game.lan.active(): key = game.prefs.hook(0)+" 或 "+game.prefs.hook(1)
 	if game.swinger==1-i: return "按住 "+key+" 收绳"
 	if game.swinger==i: return key+" 松绳"
 	if game.can_hook(i): return key+" 钩锁"
 	return ""
 
+func outside_map():
+	var size := Vector2(game.world_width,1080)
+	if game.level==0: size = game.data.extent
+	var span: Vector2 = Vector2(1920,1080)/game.camera.zoom
+	var view := Rect2(game.camera.position-span*0.5,span).grow(4)
+	var gray := Color("d9dce1")
+	if view.position.x<0: draw_rect(Rect2(view.position,Vector2(-view.position.x,span.y+8)),gray)
+	if view.end.x>size.x: draw_rect(Rect2(size.x,view.position.y,view.end.x-size.x,span.y+8),gray)
+	if view.position.y<0: draw_rect(Rect2(view.position,Vector2(span.x+8,-view.position.y)),gray)
+	if view.end.y>size.y: draw_rect(Rect2(view.position.x,size.y,span.x+8,view.end.y-size.y),gray)
+
+func draw_guides():
+	for i in 2:
+		var a = game.actors[i]
+		var other = game.actors[1-i]
+		if a.dot_hint!=Vector2.ZERO:
+			draw_circle(a.dot_hint,9,Color.WHITE)
+			draw_circle(a.dot_hint,6,other.tint)
+		if a.remaining<=0: continue
+		var center: Vector2 = a.position-Vector2(0,42)
+		var pulse: float = 0.26+0.12*sin(a.clock*4)
+		if game.prefs.flags.circle: draw_arc(center,game.hook_range,0,PI,96,Color(a.tint,pulse),3,true)
+		if game.prefs.flags.link and game.can_hook(1-i):
+			draw_line(center,other.position-Vector2(0,42),Color(a.tint,0.23),3,true)
+
+const Worlds = preload("res://worlds.gd")
+var wind := 0.0
+const Valley = preload("res://valley.gd")
+const Tiles = preload("res://tile_library.gd")
+
+func _ready():
+	texture_filter = TEXTURE_FILTER_NEAREST
+
+func skin_at(pos: Vector2) -> String:
+	return game.data.get("skins",{}).get(pos,"")
+
 func _draw():
 	if game.data.is_empty() or game.actors.is_empty():
 		return
+	var span: Vector2 = Vector2(1920,1080)/game.camera.zoom
+	var view := Rect2(game.camera.position-span*0.5,span)
+	var valley: bool = game.data.get("theme","")=="valley"
+	if game.level==0: Worlds.sky(self,view,game.data.extent,game.data.theme)
+	for layer in ["background","decor","spawn"]:
+		for t in game.data.get("items",[]):
+			if t.kind==layer and view.intersects(game.Maps.bounds(t)):
+				Tiles.scenery(self,t,game.Maps.bounds(t),wind)
+			elif layer=="spawn" and t.kind.ends_with("_spawn") and t.has("skin"):
+				Tiles.draw(self,t.skin,game.Maps.bounds(t))
 	for p in game.data.land:
-		draw_rect(Rect2(p[0],p[2],p[1]-p[0],p[3] if p.size()>3 else 900),Color("444854"))
+		var rect := Rect2(p[0],p[2],p[1]-p[0],p[3] if p.size()>3 else 900)
+		if not rect.grow(60).intersects(view): continue
+		if p.size()>4 and p[4]:
+			Tiles.platform(self,p[6] if p.size()>6 else "",game.Maps.collider(p),p[5])
+		elif p.size()>6 and Tiles.image(p[6]):
+			Tiles.fill(self,p[6],rect,view)
+		else:
+			draw_rect(rect,Color("444854"))
 	if game.data.has("goals"):
 		for i in 2:
 			heart(game.data.goals[i],game.actors[i].tint)
@@ -75,11 +138,20 @@ func _draw():
 			draw_line(g-Vector2(110,7),g+Vector2(-110+220*clampf(game.linked_time/game.link_seconds,0,1),-7),game.PINK,7)
 	for spike in game.data.get("spikes",[]):
 		var color: Color = Color("677182") if spike[2]==-1 else game.actors[spike[2]].tint
-		draw_colored_polygon(game.Maps.spike_points(spike[0],spike[1]),color)
+		var pos := Vector2(spike[0],spike[1])
+		if Tiles.image(skin_at(pos)):
+			draw_set_transform(pos,deg_to_rad(spike[3]))
+			Tiles.draw(self,skin_at(pos),Rect2(-36,-36,72,36))
+			draw_line(Vector2(-36,-2),Vector2(36,-2),color,4)
+			draw_set_transform(Vector2.ZERO)
+			continue
+		draw_colored_polygon(game.Maps.spike_points(spike[0],spike[1],spike[3]),color)
 	if game.data.has("springs"):
+		if game.prefs.flags.springs: paths.prepare(game.data.land,Vector2(game.world_width,game.data.extent.y if game.level==0 else 1080),game)
 		for i in game.data.springs.size():
 			var pad = game.data.springs[i]
 			var c: Color = Color("677182") if pad[2]==-1 else game.actors[pad[2]].tint
+			if valley and pad[2]==-1: c = Color("43326a")
 			var half: float = game.SPRING_HALF_WIDTH
 			var remaining: float = game.spring_timers[i]
 			var elapsed: float = game.spring_cooldown-remaining
@@ -87,7 +159,18 @@ func _draw():
 			var kick := 1.0-smoothstep(0.0,minf(0.18,game.spring_cooldown),elapsed)
 			var h := lerpf(8,18,ready)+19*kick
 			c = c.lerp(Color("b4b5be"),0.65*(1-ready)*(1-kick))
-			draw_set_transform(Vector2(pad[0],pad[1]))
+			var deg: int = pad[4] if pad.size()>4 else 0
+			var pos := Vector2(pad[0],pad[1])
+			if game.prefs.flags.springs:
+				draw_set_transform(Vector2.ZERO)
+				paths.draw_path(self,paths.trace(pos,deg,game.pad_speed(pad,i),game),Color(c,0.28),3,true)
+			draw_set_transform(pos,deg_to_rad(deg))
+			if valley and pad[2]==-1:
+				draw_rect(Rect2(-half,-h,half*2,h),Color("fff0a8"))
+			if Tiles.image(skin_at(pos)):
+				Tiles.draw(self,skin_at(pos),Rect2(-half,-h*1.6,half*2,h*1.6))
+				draw_line(Vector2(-half,-2),Vector2(half,-2),c,4)
+				continue
 			for x in [-18,18]:
 				var points := PackedVector2Array()
 				for j in 5:
@@ -96,6 +179,9 @@ func _draw():
 			draw_line(Vector2(-half,-h),Vector2(half,-h),c,6)
 			draw_line(Vector2(-half,-2),Vector2(half,-2),c,4)
 		draw_set_transform(Vector2.ZERO)
+	if valley: Valley.foreground(self,view)
+	outside_map()
+	draw_guides()
 	if game.swinger>=0:
 		var a = game.actors[game.swinger]
 		var anchor = game.actors[1-game.swinger]
@@ -121,10 +207,16 @@ func _draw():
 		if game.level==7:
 			pos = Vector2(455,115)
 		for i in 3:
-			draw_string(game.ui.font,pos+Vector2(-750,i*51),HINTS[hint][i],HORIZONTAL_ALIGNMENT_CENTER,1500,38 if i==0 else 31,Color(colors[i],alpha))
+			draw_string(game.ui.font,pos+Vector2(-750,i*51),hint_text(hint,i),HORIZONTAL_ALIGNMENT_CENTER,1500,38 if i==0 else 31,Color(colors[i],alpha))
 
 func heart(g: Vector2,color: Color):
+	if game.Maps.free_placement("goal",game.data.get("floating",0)):
+		draw_rect(Rect2(g.x-110,g.y-164,220,164),Color(color,0.16))
+		draw_rect(Rect2(g.x-110,g.y-164,220,164),Color(color,0.7),3)
 	draw_rect(Rect2(g.x-110,g.y-7,220,7),color)
+	if Tiles.image(skin_at(g)):
+		Tiles.draw(self,skin_at(g),Rect2(g-Vector2(32,164),Vector2(64,64)))
+		return
 	var points := PackedVector2Array()
 	for i in 64:
 		var t := i*TAU/64
