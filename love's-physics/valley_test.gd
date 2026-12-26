@@ -97,7 +97,7 @@ func run():
 	game.pause_game()
 	await click(find_button(game.ui,"返回编辑器"))
 	ed.exit_editor()
-	game.select_level()
+	game.legacy_select()
 	await frames(4)
 	await shot("choose")
 	await click(find_button(game.ui,"风信山谷"))
@@ -161,7 +161,11 @@ func walk(i,x):
 
 func jump(i):
 	Input.action_press(action(i,"jump"))
+	release_jump(i)
 	await frames(1)
+
+func release_jump(i):
+	await frames(18)
 	Input.action_release(action(i,"jump"))
 
 func climb(i,x,y):
@@ -208,7 +212,7 @@ func test_catalog():
 	check(stored.floating==7 and stored.items==ed.items,"saved personal template")
 	ed.new_map()
 	await click(find_button(ed,"世界模板"))
-	ed.modal.find_children("*","ItemList",true,false)[0].select(4)
+	ed.modal.find_children("*","ItemList",true,false)[0].select(ed.Worlds.NAMES.size())
 	await click(find_button(ed,"使用模板"))
 	await click(find_button(ed,"确认"))
 	check(ed.floating==7 and ed.items==stored.items and ed.file_name=="","open independent copy")

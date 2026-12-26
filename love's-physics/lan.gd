@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 7
+const VERSION := 15
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
@@ -11,6 +11,8 @@ var epoch := 0
 var loading := false
 var timeout := 0.0
 var silence := 0.0
+var host_done := false
+var guest_done := false
 var held := 0
 var edges := 0
 var frame := 0
@@ -41,6 +43,8 @@ func is_host() -> bool:
 	return role==Role.HOST
 
 func reset_controls():
+	host_done = false
+	guest_done = false
 	held = 0
 	edges = 0
 	silence = 0
@@ -136,7 +140,7 @@ func start_round(n: int):
 	reset_controls()
 	loading = true
 	timeout = game.ready_timeout
-	begin.rpc_id(partner,epoch,n,Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating) if n==0 else "")
+	begin.rpc_id(partner,epoch,n,game.mode==game.Mode.OPENING,Maps.encode(game.custom.items,game.custom.extent,game.custom.theme,game.custom.floating,game.custom.bg) if n==0 and (not game.chapter or game.custom.get("local_edit",false)) else "",game.chapter,game.crystals)
 
 func return_to_maps():
 	if is_host() and partner>1:
@@ -151,17 +155,25 @@ func wait_for_map(number: int):
 		game.waiting("等待小粉再次选关")
 
 @rpc("authority","call_remote","reliable")
-func begin(number: int,n: int,source: String):
+func begin(number: int,n: int,story: bool,source: String,chapter: int,mask: int):
 	if not is_guest() or number<=epoch or n<0 or n>game.LEVELS.size(): return
 	epoch = number
 	reset_controls()
-	if n==0:
+	if chapter in range(1,9) and source.is_empty():
+		game.load_chapter(chapter,story)
+		game.crystals = mask
+	elif n==0:
 		var doc := Maps.decode(source)
 		if doc.has("error") or Maps.check(doc.items,doc.floating)!="":
 			game.lost_connection.call_deferred("收到的地图校验失败")
 			return
-		game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating)
-	else: game.load_level(n)
+		if chapter in range(1,9) and doc.theme=="story"+str(chapter):
+			game.custom = Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
+			game.custom.chapter = chapter
+			game.load_level(0,false,story)
+		else: game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg)
+		game.crystals = mask
+	else: game.load_level(n,false,story)
 	ready_for_play.rpc_id(1,epoch)
 
 @rpc("any_peer","call_remote","reliable")
@@ -169,6 +181,34 @@ func ready_for_play(number: int):
 	if from_guest() and epoch==number:
 		loading = false
 		timeout = 0
+
+# Each client owns its comic timing. Only the phase barriers travel over ENet.
+func opening_done(phase: int):
+	if not active():
+		game.opening.enter_phase(phase+1)
+	elif is_guest():
+		finished_phase.rpc_id(1,epoch,phase)
+	else:
+		host_done = true
+		check_phase(phase)
+
+@rpc("any_peer","call_remote","reliable")
+func finished_phase(number: int,phase: int):
+	if not from_guest() or epoch!=number or game.mode!=game.Mode.OPENING or game.opening.phase!=phase: return
+	guest_done = true
+	check_phase(phase)
+
+func check_phase(phase: int):
+	if not host_done or not guest_done: return
+	host_done = false
+	guest_done = false
+	next_phase.rpc_id(partner,epoch,phase+1)
+	game.opening.enter_phase(phase+1)
+
+@rpc("authority","call_remote","reliable")
+func next_phase(number: int,phase: int):
+	if is_guest() and epoch==number and game.mode==game.Mode.OPENING and phase==game.opening.phase+1:
+		game.opening.enter_phase(phase)
 
 func tick(dt: float):
 	if not active(): return
@@ -267,8 +307,8 @@ func _physics_process(_dt):
 	if not is_host() or partner<=1 or loading or frame%2!=0: return
 	if game.mode not in [game.Mode.PLAY,game.Mode.FADE,game.Mode.PAUSE]: return
 	var state := [game.helper,game.holder,game.swinger,game.rope_length,game.linked_time,
-		game.goal_ready,PackedFloat32Array(game.spring_timers),game.art.hint,game.art.alpha,game.ui.veil.color.a,
-		game.mode==game.Mode.FADE,game.original_rope]
+		game.goal_ready,PackedFloat32Array(game.spring_timers),game.art.fades,game.ui.veil.color.a,
+		game.mode==game.Mode.FADE,game.original_rope,game.checkpoint,game.crystals,game.touches.duplicate(),game.fixed_anchor,game.ropes.duplicate(true),game.dying,game.death_time,game.collapsing.map(func(t): return [t.down,t.time])]
 	snapshot.rpc_id(partner,epoch,frame,state,game.actors[0].pose_packet(),game.actors[1].pose_packet())
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -277,7 +317,7 @@ func snapshot(number: int,seq: int,state: Array,blue: Array,pink: Array):
 	if not is_guest() or epoch!=number or seq<=last_frame or game.actors.size()!=2: return
 	var steps := 1 if last_frame<0 or game.mode==game.Mode.PAUSE else 2
 	last_frame = seq
-	if steps==1 or state[10]:
+	if steps==1 or state[9]:
 		samples.clear()
 		apply_sample(state,blue,pink,steps)
 	else:
@@ -290,12 +330,22 @@ func apply_sample(state: Array,blue: Array,pink: Array,steps: int):
 	game.holder = state[1]
 	game.swinger = state[2]
 	game.rope_length = state[3]
-	game.original_rope = state[11]
+	game.original_rope = state[10]
+	game.checkpoint = state[11]
+	game.collect(state[12])
+	game.touches = state[13]
+	game.fixed_anchor = state[14]
+	game.ropes = state[15]
+	game.dying = state[16]
+	game.death_time = state[17]
+	for i in mini(game.collapsing.size(),state[18].size()):
+		game.collapsing[i].down = state[18][i][0]
+		game.collapsing[i].time = state[18][i][1]
+	for a in game.actors: a.visible = not game.dying
 	game.linked_time = state[4]
 	game.goal_ready = state[5]
 	game.spring_timers.assign(Array(state[6]))
-	game.art.hint = state[7]
-	game.art.alpha = state[8]
-	game.ui.veil.color.a = state[9]
-	if state[10]: game.mode = game.Mode.FADE
+	game.art.fades = state[7]
+	game.ui.veil.color = Color(0,0,0,state[8])
+	if state[9]: game.mode = game.Mode.FADE
 	pending = [blue,pink]

@@ -1,6 +1,6 @@
 extends Node
 # This node owns only the end-of-run choices. Gameplay remains on the host.
-const HINT_INDEX := [0,1,2,3,6,7,8]
+const THEMES := ["爱是包容","爱是支持","爱是帮助","爱是坚定","爱是奉献","爱是牵挂","爱是信任"]
 var completed := PackedInt32Array()
 var picks := [-1,-1]
 var confirmed := [false,false]
@@ -28,11 +28,12 @@ func finish():
 func open_choices(epoch: int,levels: PackedInt32Array):
 	if not lan.is_guest() or epoch!=lan.epoch or levels.is_empty(): return
 	for n in levels:
-		if n<1 or n>HINT_INDEX.size(): return
+		if n<1 or n>(8 if game.chapter else THEMES.size()): return
 	completed = levels
 	show_choices()
 
 func show_choices():
+	if game.chapter==8: game.prefs.unlock()
 	game.mode = game.Mode.CHOICE
 	game.art.hide()
 	game.world.hide()
@@ -44,7 +45,7 @@ func show_choices():
 	render()
 
 func caption(n: int) -> String:
-	return "%02d　%s" % [n, game.Art.HINTS[HINT_INDEX[n-1]][0]]
+	return "%02d　%s" % [n, game.Campaign.NAMES[n-1] if game.chapter else THEMES[n-1]]
 
 func render():
 	ui.menu(["跳过"],[leave])

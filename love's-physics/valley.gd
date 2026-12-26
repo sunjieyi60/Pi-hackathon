@@ -63,7 +63,7 @@ static func repeat_layer(canvas: CanvasItem,view: Rect2,id: String,y: float,w: f
 
 static func sky(canvas: CanvasItem,view: Rect2,extent: Vector2):
 	var region := Rect2(Vector2.ZERO,extent)
-	canvas.draw_rect(region,Color("ade3f1"))
+	canvas.draw_rect(region,Color("f4efda"))
 	var shift := (view.get_center().x-960)
 	canvas.draw_circle(Vector2(1380+shift*0.96,175),114,Color("fff6d24a"))
 	canvas.draw_circle(Vector2(1380+shift*0.96,175),84,Color("fff3c8"))
@@ -82,7 +82,7 @@ static func sky(canvas: CanvasItem,view: Rect2,extent: Vector2):
 	for i in range(1,edge.size()):
 		var a := edge[i-1]
 		var b := edge[i]
-		canvas.draw_colored_polygon(PackedVector2Array([a,b,Vector2(b.x,1080),Vector2(a.x,1080)]),Color("52a69e"))
+		canvas.draw_colored_polygon(PackedVector2Array([a,b,Vector2(b.x,1080),Vector2(a.x,1080)]),Color("79826b"))
 	for i in range(-1,29):
 		var x := i*345+shift*0.32
 		if x+200<view.position.x or x>view.end.x: continue

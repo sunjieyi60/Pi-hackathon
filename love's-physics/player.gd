@@ -21,9 +21,45 @@ const LOCK = 16
 const WAVE = 32
 const HOOK = 64
 const REEL = 128
-const HELD = LEFT | RIGHT | DOWN | REEL
+const HOLD_JUMP = 256
+const HELD = HOLD_JUMP | LEFT | RIGHT | DOWN | REEL
 const EDGES = JUMP | LOCK | WAVE | HOOK
 var keys := 0
+var jump_age := -1.0
+var boost_axis := Vector2.ZERO
+var boost_auto := false
+var terrain_mask := 1
+
+func accelerate(dt: float):
+	var direction := boost_axis
+	if boost_auto:
+		var motion := velocity
+		if is_on_floor() and motion.y>0: motion.y = 0
+		direction += motion.normalized()
+	if direction.is_zero_approx(): return
+	direction = direction.normalized()
+	# Limit only the added component. A spring or wave can be faster.
+	var room := maxf(0,tuning.boost_limit-velocity.dot(direction))
+	velocity += direction*minf(room,tuning.boost_accel*dt)
+	if absf(direction.x)>0.001: momentum = true
+
+func trim_jump(dt: float):
+	if jump_age<0: return
+	if velocity.y>=0 or launched or remaining>0:
+		jump_age = -1
+		return
+	if not using(HOLD_JUMP):
+		var fraction := smoothstep(0.0,tuning.full_hold,jump_age)
+		velocity.y *= lerpf(sqrt(tuning.min_jump),1.0,fraction)
+		jump_age = -1
+	else:
+		jump_age += dt
+		if jump_age>=tuning.full_hold: jump_age = -1
+
+func hurtbox() -> Rect2:
+	var inset: float = tuning.hurt_inset
+	return Rect2(position-Vector2(HALF,height),Vector2(2*HALF,height)).grow(-inset)
+
 
 static func read_network_keys() -> int:
 	return read_keys("blue") | read_keys("pink")
@@ -33,6 +69,7 @@ static func read_keys(team: String) -> int:
 	if Input.is_action_pressed(team+"_left"): value |= LEFT
 	if Input.is_action_pressed(team+"_right"): value |= RIGHT
 	if Input.is_action_pressed(team+"_down"): value |= DOWN
+	if Input.is_action_pressed(team+"_jump"): value |= HOLD_JUMP
 	if Input.is_action_just_pressed(team+"_jump"): value |= JUMP
 	if Input.is_action_just_pressed(team+"_lock"): value |= LOCK
 	if Input.is_action_just_pressed(team+"_wave"): value |= WAVE
@@ -61,8 +98,9 @@ func _init(team: String, color: Color, spawn: Vector2):
 	tint = color
 	position = spawn
 	facing = 1 if team == "blue" else -1
+	terrain_mask = 1 | (4 if team=="blue" else 8)
 	collision_layer = 2
-	collision_mask = 3
+	collision_mask = terrain_mask | 2
 	platform_floor_layers = 0
 	platform_on_leave = PLATFORM_ON_LEAVE_DO_NOTHING
 	hit = CollisionShape2D.new()
@@ -88,6 +126,9 @@ func update_lock(dt: float, seconds: float, refill: float, allow: bool):
 		elif energy>=minf(tuning.lock_min_energy,seconds) and can_stand():
 			set_crouch(false)
 			remaining = energy
+			jump_age = -1
+			boost_axis = Vector2.ZERO
+			boost_auto = false
 			velocity = Vector2.ZERO
 			launched = false
 			momentum = false
@@ -119,22 +160,25 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 		set_crouch(duck)
 	var axis := move_axis()
 	if momentum:
-		if axis:
-			velocity.x = move_toward(velocity.x,axis*speed,dt*tuning.air_control)
-		else:
-			velocity.x = move_toward(velocity.x,0,dt*tuning.air_drag)
+		var coasting := (boost_axis.x!=0 or boost_auto) and axis*velocity.x>=0 and absf(velocity.x)>=speed
+		if not coasting:
+			var rate: float = tuning.air_control if axis else tuning.air_drag
+			velocity.x = move_toward(velocity.x,axis*speed,dt*rate)
 	else:
 		velocity.x = axis*(slow if crouched else speed)
 	if velocity.x:
 		facing = signi(int(velocity.x))
 		stride += dt*tuning.stride_rate
+	trim_jump(dt)
 	velocity.y = minf(terminal, velocity.y+gravity*dt)
 	if ((grounded and pressed) or head_jump) and can_stand():
 		clear_head_jump()
 		set_crouch(false)
 		# Height scales with speed squared. Account for one half physics step.
+		jump_age = 0.0
 		var half_step := gravity*dt*0.5
 		velocity.y = -((jump+half_step)*sqrt(tuning.loaded_ratio)-half_step) if loaded else -jump
+	accelerate(dt)
 	launched = false
 	if supported and other.velocity.y<0 and velocity.y>=0:
 		# The moving support already supplied this frame's vertical displacement.
@@ -149,11 +193,11 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 		if obstruction:
 			velocity.y = 0
 		else:
-			collision_mask = 1
+			collision_mask = terrain_mask
 	var old_y := position.y
 	move_and_slide()
-	collision_mask = 3
-	if is_on_floor() and momentum:
+	collision_mask = terrain_mask | 2
+	if is_on_floor() and momentum and boost_axis.x==0 and not boost_auto:
 		velocity.x = move_toward(velocity.x,axis*speed,dt*tuning.land_brake)
 		momentum = not is_equal_approx(velocity.x,axis*speed)
 	# Only the overhang of the frozen platform needs a one-way contact.

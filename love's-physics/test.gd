@@ -19,8 +19,16 @@ func key(code,pressed):
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+func release_full_jump(code):
+	await frames(18)
+	key(code,false)
+
 func tap(code):
 	key(code,true)
+	if code in [KEY_UP,KEY_W]:
+		release_full_jump(code)
+		await frames(2)
+		return
 	await frames(1)
 	key(code,false)
 	await frames(1)
@@ -65,9 +73,18 @@ func run():
 	game.album.path = "res://.godot/album_test.cfg"
 	game.album.cards = ConfigFile.new()
 	check(game.mode==game.Mode.TITLE,"title")
+	game.prefs.flags.select = true
 	await click(0)
-	check(game.ui.buttons.size()==9,"select")
+	await click(8)
+	check(game.ui.buttons.size()==10,"select")
 	await click(0)
+	check(game.mode==game.Mode.OPENING and not game.actors[0].visible,"opening")
+	for i in 7:
+		check(game.opening.page==i,"single panel "+str(i))
+		await tap(KEY_SPACE)
+	check(game.opening.phase==1,"fall")
+	await frames(203)
+	check(game.mode==game.Mode.PLAY and game.actors[0].visible,"stand")
 	key(KEY_RIGHT,true)
 	key(KEY_A,true)
 	await frames(42)
@@ -79,14 +96,14 @@ func run():
 	key(KEY_S,false)
 	await frames(5)
 	check(game.actors.all(func(a):return a.crouched),"still crouched")
-	check(game.art.alpha>0.95,"hint in")
+	check(game.art.fades[0]>0.95 and game.art.fades[1]>0.95,"hint in")
 	await capture("crawl")
 	await frames(62)
 	key(KEY_UP,true)
+	release_full_jump(KEY_UP)
 	await tap(KEY_W)
-	key(KEY_UP,false)
 	await frames(29)
-	check(game.art.alpha==0,"hint out")
+	check(game.art.fades[0]==0 and game.art.fades[1]==0,"hint out")
 	await frames(13)
 	key(KEY_RIGHT,false)
 	key(KEY_A,false)

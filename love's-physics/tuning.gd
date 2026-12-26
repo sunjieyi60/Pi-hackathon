@@ -2,6 +2,11 @@ extends RefCounted
 
 # Only these numeric fields may be updated. Their defaults live in game.gd.
 const FIELDS := {
+	"MIN_JUMP_RATIO":["min_jump",0.1,1],
+	"FULL_JUMP_HOLD":["full_hold",0.05,0.4],
+	"HAZARD_INSET":["hurt_inset",0,15],
+	"BOOST_ACCEL":["boost_accel",1,16000],
+	"BOOST_LIMIT":["boost_limit",1,4000],
 	"MOVE_SPEED": ["speed", 1, 3000],
 	"CROUCH_SPEED": ["crouch_speed", 1, 3000],
 	"JUMP_SPEED": ["jump", 1, 4000],

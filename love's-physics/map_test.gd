@@ -145,6 +145,7 @@ func run():
 	await frames(42)
 	check(ed.visible and ed.items.size()==9 and game.album.completed.is_empty(),"preview return")
 	ed.exit_editor()
+	game.prefs.flags.select = true
 	await click(game.ui.buttons[0])
 	await click(game.ui.buttons[-1])
 	list = ed.modal.find_children("*","ItemList",true,false)[0]
@@ -327,8 +328,9 @@ func test_guides():
 	await shot("keys")
 	await tap_key(KEY_TAB)
 	check(not game.show_keys and not game.tips.visible,"tab collapse")
-	await tap_key(KEY_UP)
-	await frames(23)
+	Input.action_press("blue_jump")
+	await frames(25)
+	Input.action_release("blue_jump")
 	check(game.actors[0].position.y<710,"jump through")
 	await frames(45)
 	check(absf(game.actors[0].position.y-720)<1 and game.actors[0].is_on_floor(),"land on one way")
@@ -502,7 +504,7 @@ func test_preferences():
 	game.load_level(5)
 	await frames(4)
 	await tap_key(KEY_H)
-	check(game.tips.visible and game.art.hint_text(1,2).contains("T"),"rebound guide and lesson")
+	check(game.tips.visible and game.art.binding(game.art.LESSONS[2][0]).contains("T"),"rebound guide and lesson")
 	await tap_key(KEY_F)
 	await tap_key(KEY_K)
 	check(game.swinger==0 and game.art.hook_prompt(0).contains("K"),"rebound hook")

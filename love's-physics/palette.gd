@@ -104,8 +104,8 @@ func refresh():
 	if kind!=ed.palette_kind() or sections.is_empty():
 		rebuild()
 		return
-	clear_button.disabled = kind in ["","decor","background"]
-	clear_button.text = "请选择图像" if kind in ["decor","background"] else "纯色"
+	clear_button.disabled = kind in ["","decor"] or kind in ed.Maps.ZONES or kind=="checkpoint"
+	clear_button.text = "请选择图像" if kind=="decor" else "纯色"
 	current.text = "当前  " + ("纯色" if ed.selected_skin=="" else ed.selected_skin)
 	ed.highlight(clear_button,ed.selected_skin=="")
 	for b in cells:

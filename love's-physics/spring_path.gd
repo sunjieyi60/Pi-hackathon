@@ -19,11 +19,12 @@ func prepare(land: Array,size: Vector2,game):
 		var n: Vector2 = Maps.NORMALS[int(p[5]/90.0)] if p.size()>4 and p[4] else Vector2.ZERO
 		# Sweep the character center against surfaces expanded by the standing half-size.
 		var r := Maps.collider(p)
-		surfaces.append([Rect2(r.position-HALF,r.size+HALF*2),n])
+		surfaces.append([Rect2(r.position-HALF,r.size+HALF*2),n,p[7] if p.size()>7 else -1])
 
-func contact(start: Vector2,delta: Vector2) -> float:
+func contact(start: Vector2,delta: Vector2,team := -1) -> float:
 	var hit := 1.0
 	for surface in surfaces:
+		if team!=-1 and surface[2] not in [-1,team]: continue
 		var r: Rect2 = surface[0]
 		var n: Vector2 = surface[1]
 		if n!=Vector2.ZERO and (delta.dot(n)>=0 or start.dot(n)<Maps.face(r,n)-0.001): continue
@@ -40,8 +41,8 @@ func contact(start: Vector2,delta: Vector2) -> float:
 		if enter<leave: hit = enter
 	return hit
 
-func trace(pos: Vector2,deg: int,v: float,game) -> PackedVector2Array:
-	var key := Vector4(pos.x,pos.y,deg,v)
+func trace(pos: Vector2,deg: int,v: float,game,team := -1) -> PackedVector2Array:
+	var key := Vector4(pos.x,pos.y,deg+team*360,v)
 	if cache.has(key): return cache[key]
 	var n: Vector2 = Maps.NORMALS[int(deg/90.0)]
 	var center := pos+n*HALF
@@ -53,14 +54,14 @@ func trace(pos: Vector2,deg: int,v: float,game) -> PackedVector2Array:
 		# Straight launch to apex / first obstruction. The line tracks the contact point.
 		var travel := minf(pos.y,game.launch_distance(v)) if deg==0 else extent.y-pos.y
 		var delta := n*travel
-		points.append(pos+delta*contact(center,delta))
+		points.append(pos+delta*contact(center,delta,team))
 	else:
 		# Same integration order as Player.walk with no directional input.
 		for tick in 4096:
 			velocity.x = move_toward(velocity.x,0,game.air_drag*dt)
 			velocity.y = minf(game.terminal,velocity.y+game.gravity*dt)
 			var delta := velocity*dt
-			var fraction := contact(center,delta)
+			var fraction := contact(center,delta,team)
 			center += delta*fraction
 			var edge := center.x<=HALF.x or center.x>=extent.x-HALF.x or center.y>=extent.y
 			center.x = clampf(center.x,HALF.x,extent.x-HALF.x)

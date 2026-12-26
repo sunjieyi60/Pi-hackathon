@@ -2,12 +2,13 @@ extends ColorRect
 
 const ROWS := ["向左","向右","跳跃","蹲下 / 伸手","坚定不移","奉献","钩锁 / 收绳"]
 const SUFFIX := ["left","right","jump","down","lock","wave","hook"]
-const FLAGS := {"springs":"弹簧轨迹","circle":"钩锁范围圈","link":"可钩锁连线"}
+var cleared := false
+const FLAGS := {"select":"允许选关","springs":"弹簧轨迹","circle":"钩锁范围圈","link":"可钩锁连线","net_blue":"联机提示采用小蓝键位"}
 const SYMBOLS := {KEY_LEFT:"←",KEY_RIGHT:"→",KEY_UP:"↑",KEY_DOWN:"↓",KEY_COMMA:",",KEY_PERIOD:".",KEY_SLASH:"/",KEY_SPACE:"空格",KEY_ESCAPE:"Esc",KEY_TAB:"Tab"}
 var path := "user://controls.cfg"
 var defaults := {}
 var keys := {}
-var flags := {"springs":true,"circle":true,"link":true}
+var flags := {"select":false,"springs":true,"circle":true,"link":true,"net_blue":false}
 var draft := {}
 var options := {}
 var capture := ""
@@ -43,6 +44,7 @@ func load_local():
 	var cfg := ConfigFile.new()
 	keys = defaults.duplicate()
 	if cfg.load(path)==OK:
+		cleared = cfg.get_value("progress","cleared",false)==true
 		var used := []
 		var candidate := {}
 		for id in defaults:
@@ -52,8 +54,8 @@ func load_local():
 			used.append(code)
 		if candidate.size()==defaults.size(): keys = candidate
 		for id in FLAGS:
-			var state = cfg.get_value("display",id,true)
-			flags[id] = state if state is bool else true
+			var state = cfg.get_value("display",id,(id!="select" or cleared) and id!="net_blue")
+			flags[id] = state if state is bool else ((id!="select" or cleared) and id!="net_blue")
 	apply_keys()
 
 func apply_keys():
@@ -89,7 +91,7 @@ func switch_page(index: int):
 	for i in 2:
 		pages[i].visible = i==index
 		game.editor.highlight(tabs[i],i==index)
-	message.text = "点击按键后按下新键。已有按键将互换，1–7 保留给选关。" if index==0 else "显示选项只影响本机。切换页面会保留未保存的更改。"
+	message.text = "点击按键后按下新键。已有按键将互换，1–7 用于旧版关卡切换。" if index==0 else "通关后默认开启选关。联机时由房主选关，指示选项只影响本机。"
 	refresh()
 
 func build():
@@ -114,12 +116,12 @@ func build():
 	for i in 3:
 		ui.label(pages[0],names[i],1150,242+84*i,260,28)
 		buttons[shared[i]] = ui.button(pages[0],"",1470,232+84*i,244,listen.bind(shared[i]))
-	ui.label(pages[1],"游戏内指示",436,206,500,34)
-	var y := 302
+	ui.label(pages[1],"选关与游戏内指示",436,206,500,34)
+	var y := 266
 	for id in FLAGS:
 		ui.label(pages[1],FLAGS[id],436,y+10,490,30)
 		buttons[id] = ui.button(pages[1],"",1230,y,244,toggle.bind(id))
-		y += 112
+		y += 86
 	message = ui.label(self,"",190,839,1550,25)
 	ui.button(self,"恢复默认",190,925,240,reset)
 	ui.button(self,"取消",1150,925,244,cancel)
@@ -135,7 +137,7 @@ func refresh():
 
 func reset():
 	draft = defaults.duplicate()
-	for id in FLAGS: options[id] = true
+	for id in FLAGS: options[id] = (id!="select" or cleared) and id!="net_blue"
 	capture = ""
 	message.text = "已恢复默认值，保存后生效。"
 	refresh()
@@ -176,6 +178,7 @@ func cancel():
 
 func save():
 	var cfg := ConfigFile.new()
+	cfg.set_value("progress","cleared",cleared)
 	for id in draft: cfg.set_value("keys",id,draft[id])
 	for id in options: cfg.set_value("display",id,options[id])
 	if cfg.save(path)!=OK:
@@ -186,3 +189,13 @@ func save():
 	apply_keys()
 	game.art.queue_redraw()
 	cancel()
+
+func unlock():
+	if cleared: return
+	cleared = true
+	flags.select = true
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("progress","cleared",true)
+	cfg.set_value("display","select",true)
+	if cfg.save(path)!=OK: push_warning("无法保存选关设置")

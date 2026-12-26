@@ -105,7 +105,42 @@ static func group(i: int) -> Array:
 		result.append(key+"_"+str(j))
 	return result
 
-static func image(id: String) -> Texture2D:
+static var masks := {}
+
+# Cache the silhouette only. The source atlases remain intact.
+static func silhouette(key: String,tex: Texture2D,ink: Color) -> Texture2D:
+	if not tex: return null
+	var src := tex.get_image()
+	if src.is_compressed(): src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var flat := Image.create_empty(src.get_width(),src.get_height(),false,Image.FORMAT_RGBA8)
+	var paint := Image.create_empty(src.get_width(),src.get_height(),false,Image.FORMAT_RGBA8)
+	paint.fill(ink)
+	flat.blit_rect_mask(paint,src,Rect2i(Vector2i.ZERO,src.get_size()),Vector2i.ZERO)
+	masks[key] = ImageTexture.create_from_image(flat)
+	return masks[key]
+
+static func mask_image(id: String) -> Texture2D:
+	if masks.has(id): return masks[id]
+	var ink := Color("42463e")
+	if SKY.has(id) or id.begins_with("bg_"):
+		ink = Color("fffdf1") if "cloud" in id else Color("9da58c")
+	elif id in SWAY: ink = Color("777d56")
+	return silhouette(id,source_image(id),ink)
+
+static func image(id: String,amount := 0) -> Texture2D:
+	if amount==100: return mask_image(id)
+	return source_image(id)
+
+# Overlay an opaque silhouette with matching UVs. No per-strength texture copies.
+static func stamp(canvas: CanvasItem,id: String,r: Rect2,amount: int,tint := Color.WHITE):
+	var tex := image(id,amount)
+	if not tex: return
+	canvas.draw_texture_rect(tex,r,false,tint)
+	if amount>0 and amount<100:
+		canvas.draw_texture_rect(mask_image(id),r,false,Color(1,1,1,amount*0.01*tint.a))
+
+static func source_image(id: String) -> Texture2D:
 	if SKY.has(id): return SKY[id]
 	if textures.has(id): return textures[id]
 	var code := id.get_slice("_",0)
@@ -130,15 +165,13 @@ static func image(id: String) -> Texture2D:
 	textures[id] = tile
 	return tile
 
-static func draw(canvas: CanvasItem,id: String,r: Rect2,modulate := Color.WHITE):
-	var tex := image(id)
-	if tex: canvas.draw_texture_rect(tex,r,false,modulate)
+static func draw(canvas: CanvasItem,id: String,r: Rect2,modulate := Color.WHITE,amount := 0):
+	stamp(canvas,id,r,amount,modulate)
 
-static func fill(canvas: CanvasItem,id: String,r: Rect2,view: Rect2):
-	var tex := image(id)
-	if not tex or not r.intersects(view): return
+static func fill(canvas: CanvasItem,id: String,r: Rect2,view: Rect2,amount := 0):
+	if not image(id) or not r.intersects(view): return
 	if SKY.has(id):
-		draw(canvas,id,r)
+		stamp(canvas,id,r,amount)
 		return
 	# Fit whole tiles. Cull off-screen cells and cap subdivision for overview zoom.
 	var nx := clampi(roundi(r.size.x/64),1,1024)
@@ -151,11 +184,11 @@ static func fill(canvas: CanvasItem,id: String,r: Rect2,view: Rect2):
 	var lo := ((clip.position-r.position)/step).floor()
 	var hi := ((clip.end-r.position)/step).ceil()
 	for y in range(int(lo.y),mini(ny,int(hi.y))):
-		var tile := tex
+		var tile := id
 		if y>0 and id in ["base_2","base_22","base_42","base_62","base_82","base_102"]:
-			tile = image("base_4")
+			tile = "base_4"
 		for x in range(int(lo.x),mini(nx,int(hi.x))):
-			canvas.draw_texture_rect(tile,Rect2(r.position+Vector2(x,y)*step,step+Vector2(0.1,0.1)),false)
+			stamp(canvas,tile,Rect2(r.position+Vector2(x,y)*step,step+Vector2(0.1,0.1)),amount)
 
 # First cell, run length, transparent rows above and below the deck.
 const DECKS := {
@@ -212,10 +245,13 @@ static func accepts(kind: String,id: String) -> bool:
 		if id in ids: return true
 	return false
 
-static func deck_texture(id: String) -> AtlasTexture:
+static func deck_texture(id: String,flat := false) -> Texture2D:
 	var key := "deck_"+id
+	if flat:
+		if not masks.has(key): silhouette(key,deck_texture(id),Color("454739"))
+		return masks[key]
 	if textures.has(key): return textures[key]
-	var tile: AtlasTexture = image(id)
+	var tile: AtlasTexture = source_image(id)
 	var spec: Array = DECKS[id]
 	var deck := AtlasTexture.new()
 	deck.atlas = tile.atlas
@@ -224,12 +260,13 @@ static func deck_texture(id: String) -> AtlasTexture:
 	textures[key] = deck
 	return deck
 
-static func platform(c: CanvasItem,id: String,r: Rect2,angle: int,base := Transform2D.IDENTITY):
+static func platform(c: CanvasItem,id: String,r: Rect2,angle: int,base := Transform2D.IDENTITY,amount := 0):
 	if id.is_empty():
 		c.draw_rect(r,Color("43506c"))
 		return
 	# Legacy maps used a brick as a deck. Substitute a native planked span.
-	var tex := deck_texture(id if DECKS.has(id) else "base_48")
+	id = id if DECKS.has(id) else "base_48"
+	var tex := deck_texture(id,amount==100)
 	var length := r.size.x if angle%180==0 else r.size.y
 	var corner: Vector2 = [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)][int(angle/90.0)]
 	var width := tex.get_size().x
@@ -238,25 +275,58 @@ static func platform(c: CanvasItem,id: String,r: Rect2,angle: int,base := Transf
 	var cap := width*scale_/3.0
 	var top := 4.0*scale_ if id=="base_90" else 0.0
 	c.draw_set_transform_matrix(base*Transform2D(deg_to_rad(angle),corner)*Transform2D(0,Vector2(0,-top)))
-	c.draw_rect(Rect2(0,top,length,4),Color("342c47"))
+
 	for end in [0,1]:
-		c.draw_texture_rect_region(tex,Rect2(end*(length-cap),0,cap,h),Rect2(end*width*2/3,0,width/3,tex.get_height()))
+		deck_segment(c,id,tex,amount,Rect2(end*(length-cap),0,cap,h),Rect2(end*width*2/3,0,width/3,tex.get_height()))
 	var at := cap
 	while at<length-cap-0.01:
 		var run := minf(cap,length-cap-at)
-		c.draw_texture_rect_region(tex,Rect2(at,0,run,h),Rect2(width/3,0,run/scale_,tex.get_height()))
+		deck_segment(c,id,tex,amount,Rect2(at,0,run,h),Rect2(width/3,0,run/scale_,tex.get_height()))
 		at+=run
-	c.draw_line(Vector2(1,top+1),Vector2(length-1,top+1),Color("fff1c9"),2)
+
 	c.draw_set_transform_matrix(base)
 
+static func deck_segment(c: CanvasItem,id: String,tex: Texture2D,amount: int,r: Rect2,uv: Rect2):
+	c.draw_texture_rect_region(tex,r,uv)
+	if amount>0 and amount<100:
+		c.draw_texture_rect_region(deck_texture(id,true),r,uv,Color(1,1,1,amount*0.01))
+
+static func arrows(canvas: CanvasItem,r: Rect2,normal: Vector2):
+	var across := normal.orthogonal()
+	var length := r.size.dot(across.abs())
+	var count := clampi(ceili(length/220.0),1,40)
+	var half := minf(10,length*0.32)
+	for j in count:
+		var center := r.get_center()+across*length*((j+0.5)/count-0.5)-normal*17
+		var points := PackedVector2Array([center-across*half,center+normal*half*0.75,center+across*half])
+		canvas.draw_polyline(points,Color("fffef1d9"),6,true)
+		canvas.draw_polyline(points,Color("343849dc"),3,true)
+
 static func scenery(c: CanvasItem,t: Dictionary,r: Rect2,time: float,base := Transform2D.IDENTITY):
+	var rotation: int = t.get("rotation",0)
+	if rotation:
+		var copy := t.duplicate()
+		copy.erase("rotation")
+		var dimensions := Vector2(r.size.y,r.size.x) if rotation%180 else r.size
+		var transform := base*Transform2D(deg_to_rad(rotation),r.get_center())
+		c.draw_set_transform_matrix(transform)
+		scenery(c,copy,Rect2(-dimensions/2,dimensions),time,transform)
+		c.draw_set_transform_matrix(base)
+		return
 	var id: String = t.get("skin","")
 	if t.kind=="background":
-		draw(c,id,r,Color(1,1,1,0.64))
+		if t.get("paint","")!="":
+			c.draw_rect(r,Color(t.paint))
+			return
+		stamp(c,id,r,t.get("flat",0))
 	elif id in SWAY:
 		var phase: float = time*2.3+t.x*0.014
 		var lean := sin(phase)*0.095+sin(phase*1.7)*0.04
 		c.draw_set_transform_matrix(base*Transform2D(Vector2.RIGHT,Vector2(lean,1),Vector2(r.position.x,r.end.y)))
-		draw(c,id,Rect2(0,-r.size.y,r.size.x,r.size.y))
+		stamp(c,id,Rect2(0,-r.size.y,r.size.x,r.size.y),t.get("flat",0))
 		c.draw_set_transform_matrix(base)
-	else: draw(c,id,r)
+	else: stamp(c,id,r,t.get("flat",0))
+
+static func base_color(t: Dictionary,default_color: Color) -> Color:
+	if t.get("paint","")!="": return Color(t.paint)
+	return [Color("4389f9"),Color("ff648a"),default_color][t.get("color",-1)]

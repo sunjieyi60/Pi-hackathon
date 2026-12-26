@@ -22,8 +22,16 @@ func key(code,pressed):
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
+func release_full_jump(code):
+	await frames(18)
+	key(code,false)
+
 func tap(code):
 	key(code,true)
+	if code in [KEY_UP,KEY_W]:
+		release_full_jump(code)
+		await frames(2)
+		return
 	await frames(1)
 	key(code,false)
 	await frames(1)
@@ -45,12 +53,14 @@ func run():
 	await frames(5)
 	game = current_scene
 	game.prefs.path = "res://.godot/lan_check_%s.cfg" % ("host" if host else "guest")
+	game.prefs.flags.select = true
 	game.album.path = ""
 	game.album.cards = ConfigFile.new()
 	game.ui.buttons[1].pressed.emit()
 	if host:
 		game.ui.buttons[0].pressed.emit()
 		await expect(func(): return game.mode==game.Mode.SELECT,"joined")
+		game.ui.buttons[8].pressed.emit()
 		game.ui.buttons[4].pressed.emit()
 		await expect(func(): return game.lan.epoch==1 and not game.lan.loading,"ready")
 		await expect(func(): return game.actors[0].position.x>490,"guest motion")
@@ -88,10 +98,17 @@ func run():
 		custom.append({"kind":"block","x":2700,"y":480,"w":100,"h":480})
 		custom.append({"kind":"spring","x":2800,"y":680,"color":0,"power":977,"rotation":90,"fixed_power":true})
 		custom.append({"kind":"spike","x":2700,"y":600,"color":-1,"rotation":270})
+		custom.append({"kind":"checkpoint","x":525,"y":840})
+		custom.append({"kind":"boost","rotation":270,"x":2700,"y":340,"w":220,"h":80})
+		custom.append({"kind":"no_pink","x":1050,"y":140,"w":160,"h":220})
+		custom.append({"kind":"block","x":1240,"y":200,"w":150,"h":120,"color":1,"paint":"444854"})
 		custom.append({"kind":"decor","skin":"sky_tree","x":120,"y":680,"w":80,"h":160})
-		game.start_custom(custom,Vector2(5760,3240),"valley",false,1)
+		game.start_custom(custom,Vector2(5760,3240),"valley",false,1,"feebec")
 		await expect(func(): return game.lan.epoch==16 and not game.lan.loading,"guest custom restart")
 		await frames(10)
+		game.actors[0].position = Vector2(450,840)
+		game.actors[1].position = Vector2(525,840)
+		await frames(8)
 		game.actors[1].position = Vector2(760,840)
 		await expect(func(): return game.lan.epoch==17 and not game.lan.loading,"host spike restart")
 		await frames(10)
@@ -108,6 +125,9 @@ func run():
 		await frames(10)
 		game.editor.cancel()
 		game.ui.buttons[0].pressed.emit()
+		await expect(func(): return game.mode==game.Mode.OPENING,"host starts comic after rematch")
+		for panel in 7: await tap(KEY_SPACE)
+		await expect(func(): return game.mode==game.Mode.PLAY,"host resumes after landing")
 		await expect(func(): return game.mode==game.Mode.LOBBY and not game.lan.active(),"guest left")
 		game.title()
 		game.load_level(2)
@@ -154,6 +174,7 @@ func run():
 		await frames(122)
 		key(KEY_R,false)
 		await expect(func(): return game.lan.epoch==17 and game.lan.last_frame>0,"custom synced restart")
+		await expect(func(): return game.data.bg=="feebec" and game.data.land[-1][7]==1 and game.data.zones.size()==3 and game.data.zones[1].rotation==270 and game.checkpoint.x==525,"checkpoint zones paint")
 		await expect(func(): return game.actors[0].position.y<230,"anchor setup")
 		await tap(KEY_F)
 		await expect(func(): return game.swinger==1,"host hook")
@@ -164,7 +185,9 @@ func run():
 		await expect(func(): return game.swinger==-1,"host detached")
 		await tap(KEY_F)
 		await expect(func(): return game.mode==game.Mode.LOBBY and game.lan.active(),"waiting after win")
-		await expect(func(): return game.level==1 and game.lan.last_frame>0,"rejoined")
+		await expect(func(): return game.mode==game.Mode.OPENING,"guest starts comic after rematch")
+		for panel in 7: await tap(KEY_SPACE)
+		await expect(func(): return game.chapter==1 and game.lan.last_frame>0,"rejoined")
 		game.title()
 	await frames(10)
 	print("FAILURES ",failed)

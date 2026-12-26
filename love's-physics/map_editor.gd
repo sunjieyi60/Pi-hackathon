@@ -9,19 +9,39 @@ const SCALE := 0.6
 const Tiles = preload("res://tile_library.gd")
 const Valley = preload("res://valley.gd")
 var palette := preload("res://palette.gd").new()
+var flat_drag := false
+var flat := 0
+var flat_slider := HSlider.new()
+var flat_label: Label
+var edit_lesson: Button
 var selected_skin := ""
 var scenery := ""
+var bg := ""
+var brush := ""
+var zone_page := false
+var boost_angle := -1
+const BOOST_ANGLES := [-1,0,90,180,270]
+var directions := []
+var direction_title: Label
+var zone_help := Control.new()
+var power_label: Label
+var base_tab: Button
+var zone_tab: Button
+var swatches := []
+var target_tint := -1
 const Worlds = preload("res://worlds.gd")
 var floating := 0
 var lock_background := false
 var grid := true
 var snap := true
+var raw_cursor := Vector2.ZERO
+var raw_anchor := Vector2.ZERO
 var animate_grass := true
 var wind := 0.0
 var source_tiles := []
 var templates_dir := "user://templates"
 const COLORS := [Color("4389f9"),Color("ff648a"),Color("677182")]
-var tools := ["移动"] + Maps.NAMES.slice(0,8) + ["橡皮擦","平台","装饰","背景"]
+var tools := ["移动"] + Maps.NAMES.slice(0,8) + ["橡皮擦","平台","装饰","背景"] + Maps.NAMES.slice(11)
 const SAMPLE := [
 	{"kind":"block","x":0,"y":840,"w":1920,"h":240},
 	{"kind":"blue_spawn","x":160,"y":840},{"kind":"pink_spawn","x":320,"y":840},
@@ -82,8 +102,8 @@ func _ready():
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(canvas)
 	canvas.draw.connect(draw_map)
-	for spec in [["地图尺寸",40,size_dialog],["适配 (F)",232,fit_map],["世界模板",424,ask_template],["存为模板",616,save_template],["编辑器设置",808,settings]]:
-		var b := button(self,spec[0],spec[1],101,180,spec[2])
+	for spec in [["地图尺寸",40,size_dialog],["适配 (F)",202,fit_map],["主线地图",364,story_list],["世界模板",526,ask_template],["存为模板",688,save_template],["编辑器设置",850,settings]]:
+		var b := button(self,spec[0],spec[1],101,152,spec[2])
 		b.add_theme_font_size_override("font_size",22)
 		b.size.y = 37
 	label(self,"地图编辑器",40,32,265,40)
@@ -101,16 +121,45 @@ func _ready():
 	button(self,"试玩",1328,28,216,play,true)
 	button(self,"返回标题",1560,28,320,exit_editor)
 	palette.attach(self)
-	label(self,"放置工具",1520,100,300,24)
-	label(self,"先选右侧类型，再选左侧图块",1020,104,470,22)
-	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12]
+	flat_label = label(palette,"",0,636,144,21)
+	flat_slider.position = Vector2(140,633)
+	flat_slider.size = Vector2(142,40)
+	flat_slider.max_value = 100
+	flat_slider.step = 1
+	flat_slider.tooltip_text = "0% 原材质，100% 纯色轮廓"
+	flat_slider.add_theme_color_override("font_color",INK)
+	palette.add_child(flat_slider)
+	flat_slider.value_changed.connect(change_flat)
+	flat_slider.drag_started.connect(func(): flat_drag = true)
+	flat_slider.drag_ended.connect(func(changed):
+		flat_drag = false
+		if changed: save_flat())
+	edit_lesson = button(self,"编辑教学提示",1520,534,360,func(): lesson_dialog(selected_item(),false),true)
+	edit_lesson.hide()
+	base_tab = button(self,"物件",1520,99,176,page.bind(false))
+	zone_tab = button(self,"区域",1704,99,176,page.bind(true))
+	for tab in [base_tab,zone_tab]:
+		tab.add_theme_font_size_override("font_size",22)
+		tab.size.y = 39
+	for i in 2:
+		var b := button(self,"背景色" if i==0 else "纯色笔刷",1020+i*236,101,220,choose_paint.bind(i))
+		b.size.y = 37
+		b.add_theme_font_size_override("font_size",21)
+		b.draw.connect(draw_swatch.bind(b,i))
+		swatches.append(b)
+	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12]
 	for i in tools.size():
 		var slot: int = slots[i]
 		var b := button(self,tools[i],1520+slot%2*184,144+floori(slot/2.0)*52,176,select_tool.bind(i))
 		b.add_theme_font_size_override("font_size",23)
 		b.size.y = 46
-		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		b.draw.connect(tool_symbol.bind(b,i))
+		if i<13:
+			b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			b.draw.connect(tool_symbol.bind(b,i))
+		else:
+			b.add_theme_font_size_override("font_size",21)
+			if i==13: b.size.x = 360
+			if i==18: b.text = "检查点"
 		buttons.append(b)
 	rotate_button = button(self,"旋转 ↑ (R)",1704,462,176,turn)
 	rotate_button.add_theme_font_size_override("font_size",23)
@@ -119,7 +168,7 @@ func _ready():
 	for i in 3:
 		colors.append(button(self,["小蓝","小粉","双方"][i],1520+i*122,518,116,pick_color.bind(i)))
 		colors[-1].size.y = 46
-	label(self,"弹力   px/s",1520,580,175,24)
+	power_label = label(self,"弹力   px/s",1520,580,175,24)
 	strength.position = Vector2(1696,570)
 	strength.size = Vector2(184,48)
 	strength.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -155,8 +204,72 @@ func _ready():
 	apply.size.y = 54
 	properties.hide()
 	status = label(self,"",40,994,1830,24)
+	direction_title = label(self,"加速方向　·　R 切换",1520,454,360,24)
+	for i in BOOST_ANGLES.size():
+		var b := button(self,["跟随","↑","→","↓","←"][i],1520+(0 if i==0 else 96+(i-1)*68),495,88 if i==0 else 60,pick_direction.bind(BOOST_ANGLES[i]))
+		b.size.y = 54
+		directions.append(b)
+	zone_help.position = Vector2(34,144)
+	zone_help.size = Vector2(284,810)
+	zone_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(zone_help)
+	label(zone_help,"区域规则",0,0,270,29)
+	for i in 6:
+		var y := 74+i*119
+		var head := label(zone_help,tools[13+i] if i<5 else "CHECKPOINT",0,y,280,24)
+		if i<5: head.add_theme_color_override("font_color",Color(game.Zones.COLORS[Maps.ZONES[i]]))
+		var note := label(zone_help,["持续加速，离开停止施力\n可跟随移动或固定方向","小粉触碰死亡\n小蓝可以通过","小蓝触碰死亡\n小粉可以通过","仅小粉可释放\n坚定不移和奉献","仅小蓝可释放\n坚定不移和奉献","双方经过才激活\n死亡后两人一同复活"][i],0,y+36,280,22)
+		note.modulate.a = 0.82
+	page(false)
 	fit_map()
 	refresh()
+
+func page(zones: bool):
+	zone_page = zones
+	highlight(base_tab,not zones)
+	highlight(zone_tab,zones)
+	for i in buttons.size(): buttons[i].visible = i in [0,9] or (i>=13)==zones
+	rotate_button.visible = not zones
+	if tool not in [0,9] and (tool>=13)!=zones: select_tool(13 if zones else 1)
+	else: refresh()
+
+func draw_swatch(b: Button,i: int):
+	var value := bg if i==0 else brush
+	b.draw_rect(Rect2(10,8,22,22),Color(value) if value!="" else Color.WHITE)
+	b.draw_rect(Rect2(10,8,22,22),INK,false,1)
+	if value=="": b.draw_line(Vector2(10,30),Vector2(32,8),Color("dd5577"),2)
+
+func choose_paint(index: int):
+	var panel := make_modal()
+	var value := bg if index==0 else brush
+	label(panel,"地图背景色" if index==0 else "纯色笔刷　·　不改变生效对象",56,36,935,36)
+	var picker := ColorPicker.new()
+	picker.edit_alpha = false
+	picker.presets_visible = false
+	picker.sampler_visible = false
+	picker.color = Color(value) if value!="" else Color("faf9f6" if index==0 else "444854")
+	picker.position = Vector2(56,118)
+	picker.size = Vector2(534,593)
+	panel.add_child(picker)
+	for i in 4:
+		var c: Color = [COLORS[0],COLORS[1],Color("444854"),Color("faf9f6")][i]
+		var b := button(panel,["小蓝","小粉","深灰","米白"][i],648,142+i*94,318,func(): picker.color=c)
+		b.draw.connect(func(): b.draw_rect(Rect2(18,15,36,36),c))
+	button(panel,"恢复默认",648,546,318,set_paint.bind(index,""))
+	button(panel,"取消",58,740,300,close_modal)
+	button(panel,"应用颜色",648,740,318,func(): set_paint(index,picker.color.to_html(false)),true)
+
+func set_paint(index: int,value: String):
+	close_modal()
+	if index==0:
+		commit(items,extent,value)
+	else:
+		brush = value
+		selected_skin = ""
+		if selected_item().get("kind","") in Maps.PAINT:
+			change_selected({"paint":value,"skin":""})
+		else: refresh()
+	redraw()
 
 func tool_symbol(b: Button,i: int):
 	var c := Color.WHITE if tool==i or b.is_hovered() else INK
@@ -205,15 +318,19 @@ func sync_inspector():
 	properties.visible = not t.is_empty()
 	if not t.is_empty():
 		selected_skin = t.get("skin","")
+		flat = t.get("flat",0)
 		selection_title.text = "选中 · "+Maps.NAMES[Maps.KINDS.find(t.kind)]
 		for i in 4:
 			var key = ["x","y","w","h"][i]
-			coordinates[i].editable = t.has(key)
-			coordinates[i].visible = t.has(key)
-			property_labels[i].visible = t.has(key)
-			coordinates[i].text = str(t.get(key,"—"))
-		if t.kind in ["platform","spring","spike"]: angle = t.get("rotation",0)
-		if t.has("color"): tint = t.color
+			coordinates[i].editable = t.has(key) or (t.kind in ["spring","spike"] and i>=2)
+			coordinates[i].visible = coordinates[i].editable
+			property_labels[i].visible = coordinates[i].editable
+			coordinates[i].text = str(t.get(key,(72 if i==2 else 36) if t.kind in ["spring","spike"] and i>=2 else "—"))
+		if t.kind=="boost": boost_angle = t.get("rotation",-1)
+		if t.kind in ["platform","spring","spike","decor","background"]: angle = t.get("rotation",0)
+		if t.kind in Maps.TERRAIN: target_tint = t.get("color",-1)
+		elif t.has("color"): tint = t.color
+		if t.kind in Maps.PAINT: brush = t.get("paint","")
 		if t.kind=="spring":
 			manual = t.get("fixed_power",false) or t.power not in Maps.POWERS
 			power = Maps.POWERS.find(t.power)
@@ -227,6 +344,9 @@ func change_selected(update: Dictionary):
 	var keep := selected.duplicate()
 	var next := items.duplicate(true)
 	next[keep[0]].merge(update,true)
+	for key in ["skin","paint"]:
+		if next[keep[0]].get(key,"")=="" : next[keep[0]].erase(key)
+	if not next[keep[0]].has("skin") or not next[keep[0]].get("flat",0): next[keep[0]].erase("flat")
 	if commit(next): say("属性已更新　·　Ctrl + Z 撤销")
 	selected = keep
 	sync_inspector()
@@ -239,6 +359,9 @@ func apply_position():
 		var value: String = coordinates[i].text
 		if not value.is_valid_int() or (i>=2 and value.to_int()<20):
 			say("坐标须为整数，宽高至少 20 像素",true)
+			return
+		if i>=2 and selected_item().kind in ["spring","spike"] and value.to_int()>2048:
+			say("弹簧和尖刺的宽高上限为 2048 像素",true)
 			return
 		update[["x","y","w","h"][i]] = value.to_int()
 	change_selected(update)
@@ -255,24 +378,53 @@ func apply_strength():
 		change_selected({"power":strength.text.to_int(),"fixed_power":true})
 	elif tool!=7: select_tool(7)
 
+func pick_direction(value: int):
+	boost_angle = value
+	if tool==0 and selected_item().get("kind","")=="boost":
+		var next := items.duplicate(true)
+		var keep := selected.duplicate()
+		if value<0: next[selected[0]].erase("rotation")
+		else: next[selected[0]].rotation = value
+		commit(next)
+		selected = keep
+		sync_inspector()
+	else: refresh()
+
 func turn():
+	if palette_kind()=="boost":
+		pick_direction(BOOST_ANGLES[(BOOST_ANGLES.find(boost_angle)+1)%5])
+		return
+	if zone_page and tool!=0: return
 	angle = (angle+90)%360
 	rotate_button.text = "旋转 "+["↑","→","↓","←"][int(angle/90.0)]+" (R)"
 	if tool==0 and not selected.is_empty():
 		var next := items.duplicate(true)
 		var keep := selected.duplicate()
 		for i in selected:
-			if next[i].kind in ["platform","spring","spike"]:
+			if next[i].kind=="boost":
+				var value: int = BOOST_ANGLES[(BOOST_ANGLES.find(next[i].get("rotation",-1))+1)%5]
+				if value<0: next[i].erase("rotation")
+				else: next[i].rotation=value
+			elif next[i].kind in ["platform","spring","spike","decor","background"]:
+				if next[i].kind in Maps.ART:
+					var center := Maps.bounds(next[i]).get_center()
+					var width: int = next[i].w
+					next[i].w = next[i].h
+					next[i].h = width
+					next[i].x = roundi(center.x-next[i].w/2.0)
+					next[i].y = roundi(center.y-next[i].h/2.0)
 				var deg: int = (next[i].get("rotation",0)+90)%360
 				if deg: next[i].rotation = deg
 				else: next[i].erase("rotation")
 		commit(next)
 		selected = keep
 		sync_inspector()
-	else: select_tool(tool if tool in [7,8,10] else 7)
+	else: select_tool(tool if tool in [7,8,10,11,12] else 7)
 	redraw()
 
 func configure(t: Dictionary):
+	if not t.has("w"): t.w = 72
+	if not t.has("h"): t.h = 36
 	t.color = tint
 	if angle: t.rotation = angle
 	else: t.erase("rotation")
@@ -327,10 +479,30 @@ func highlight(b: Button,active: bool,color := ACCENT):
 	b.add_theme_color_override("font_color",Color.WHITE if active else INK)
 
 func refresh():
+	var kind := palette_kind()
+	var material := selected_skin!="" and kind!=""
+	flat_label.visible = material
+	flat_slider.visible = material
+	palette.current.visible = not material
+	flat_slider.set_value_no_signal(flat)
+	flat_label.text = "纯色化 %d%%" % flat
+	edit_lesson.visible = kind in ["lesson","collapse"] and tool==0
+	edit_lesson.text = "坍塌时间设置" if kind=="collapse" else "编辑教学提示"
+	var show_help := kind in Maps.EXTRAS or kind in Maps.ZONES or kind=="checkpoint" or (zone_page and kind=="")
+	direction_title.visible = kind=="boost"
+	for i in directions.size():
+		directions[i].visible = kind=="boost"
+		highlight(directions[i],BOOST_ANGLES[i]==boost_angle)
+	rotate_button.visible = not zone_page and not show_help
+	palette.visible = not show_help
+	zone_help.visible = show_help
+	for control in colors: control.visible = not show_help
+	for control in powers+[strength,power_label]: control.visible = not show_help and kind not in Maps.TERRAIN
 	palette.refresh()
+	for b in swatches: b.queue_redraw()
 	for i in buttons.size(): highlight(buttons[i],tool==i)
 	for i in 3:
-		highlight(colors[i],i==posmod(tint,3),COLORS[i].darkened(0.16))
+		highlight(colors[i],i==posmod(target_tint if palette_kind() in Maps.TERRAIN else tint,3),COLORS[i].darkened(0.16))
 		highlight(powers[i],not manual and i==power)
 	redraw()
 
@@ -340,6 +512,7 @@ func palette_kind() -> String:
 	return Maps.KINDS[tool-1 if tool<9 else tool-2]
 
 func select_tool(i: int):
+	if i not in [0,9] and zone_page!=(i>=13): page(i>=13)
 	strength.release_focus()
 	tool = i
 	if i!=0: selected.clear()
@@ -347,12 +520,23 @@ func select_tool(i: int):
 	dragging = false
 	field.release_focus()
 	sync_inspector()
+	if i==22:
+		say("拖出坍塌板，移动工具选中后可设置坍塌与恢复秒数。")
+		return
+	if i>=13:
+		say(["拖出持续加速区，按 R 切换跟随移动或固定方向。","小粉触碰即死亡，小蓝可以通过。","小蓝触碰即死亡，小粉可以通过。","仅小粉可释放坚定不移和奉献。","仅小蓝可释放坚定不移和奉献。","点击双方可站立的台面放置检查点，双方经过才激活。","点击放置水晶之心，每关最多 3 颗。","点击放置固定钩锁锚点。","点击文字出现的位置，再编辑提示内容和触发条件。"][i-13])
+		return
 	say(["空白处框选，Shift 加选，拖动多选物件，单选拖右下角缩放。","按住左键拖出砖块，右键删除。网格 %d px，位置吸附 %d px。" % [game.editor_grid,game.editor_snap],"点击砖块或平台顶面放置小蓝起点","点击砖块或平台顶面放置小粉起点","放置共同终点会替换分色终点，可撤销","请给小蓝、小粉各放一个终点，替换共同终点可撤销","请给小蓝、小粉各放一个终点，替换共同终点可撤销","选择对象和力度，点击台面放置或点击已有弹簧修改","触碰同色或无色尖刺会重试。点击已有尖刺可修改触发对象。","点击删除物件，Ctrl + Z 撤销","拖出单向平台，箭头指向阻挡面，按 R 旋转。","左侧选择图像，点击放置或拖出装饰范围。装饰无碰撞。","选择背景图，拖出范围。背景在所有物件后方。"][i])
 
 	if Maps.free_placement(palette_kind(),floating):
 		say("已允许悬空放置，点击地图定位，不吸附台面。")
 
 func pick_color(i: int):
+	if palette_kind() in Maps.TERRAIN:
+		target_tint = -1 if i==2 else i
+		if not selected_item().is_empty(): change_selected({"color":target_tint})
+		else: refresh()
+		return
 	tint = -1 if i==2 else i
 	if selected_item().has("color"):
 		change_selected({"color":tint})
@@ -394,11 +578,47 @@ func exit_editor():
 func ask_new():
 	confirm("新建空白地图？当前未保存的修改将丢失。",new_map)
 
+func story_list():
+	var panel := make_modal()
+	label(panel,"主线地图",60,42,920,42)
+	label(panel,"普通保存只生成自制地图。编辑后回这里，可应用到本机主线。",60,128,930,26)
+	for i in 8:
+		var title := "%02d　%s" % [i+1,game.Campaign.NAMES[i]]
+		if game.story_changes.has_section_key("maps",str(i+1)): title += "　· 已修改"
+		button(panel,title,60+470*(i%2),220+110*floori(i/2.0),446,func():
+			if Maps.encode(items,extent,scenery,floating,bg)!=saved:
+				confirm("打开主线副本将替换当前未保存的修改，继续吗？",load_story.bind(i+1))
+			else: load_story(i+1))
+	button(panel,"返回",60,718,235,close_modal)
+	if scenery.begins_with("story"):
+		var index := int(scenery.trim_prefix("story"))
+		button(panel,"应用到主线 %02d" % index,633,718,347,func():
+			confirm("将当前地图用于本机第 %02d 关？会替换之前应用的版本。" % index,apply_story.bind(index,false)),true)
+		if game.story_changes.has_section_key("maps",str(index)):
+			button(panel,"恢复原版 %02d" % index,321,718,286,func():
+				confirm("恢复内置第 %02d 关？画布保留当前内容，可另存副本。" % index,apply_story.bind(index,true)))
+
+func apply_story(index: int,revert: bool):
+	if not revert and not validate_map(): return
+	var source := "" if revert else Maps.encode(items,extent,scenery,floating,bg)
+	if not game.save_chapter(index,source):
+		say("未能保存主线修改，请检查地图格式、文件大小和写入权限。",true)
+		return
+	if not revert: saved = source
+	say("已恢复原版主线，画布仍保留修改。" if revert else "已应用到主线 %02d　·　联机时使用房主的版本。" % index)
+
+func load_story(index: int):
+	var doc: Dictionary = game.chapter_data(index)
+	restore(doc.items,"主线 %02d %s" % [index,game.Campaign.NAMES[index-1]],doc.extent,doc.theme,doc.floating,doc.bg)
+	file_name = ""
+	select_tool(0)
+	say("主线副本　·　普通保存到自制地图。再次点击「主线地图」可应用修改或恢复原版。")
+
 func ask_template():
 	open_list(true)
 
 func load_template(doc: Dictionary,title: String):
-	restore(doc.items,title,doc.extent,doc.theme,doc.floating)
+	restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""))
 	file_name = ""
 	zoom = SCALE
 	pan = Vector2(0,maxf(0,(BOARD.size.y-extent.y*zoom)/2))
@@ -465,17 +685,30 @@ func settings():
 		validate_map()
 	,true)
 
+func change_flat(value: float):
+	flat = roundi(value)
+	flat_label.text = "纯色化 %d%%" % flat
+	if not flat_drag: save_flat()
+	redraw()
+
+func save_flat():
+	if selected_item().has("skin") and selected_item().get("flat",0)!=flat:
+		change_selected({"flat":flat})
+
 func choose_skin(id: String):
 	if id!="" and not Tiles.accepts(palette_kind(),id): return
-	if id=="" and palette_kind() in Maps.ART:
+	if id=="" and palette_kind()=="decor":
 		say("装饰需要图像，按 Delete 可删除装饰。",true)
 		return
 	selected_skin = id
 	if not selected_item().is_empty():
-		change_selected({"skin":id})
+		change_selected({"skin":id,"paint":brush if id=="" else "","flat":flat})
 	else: refresh()
 
 func new_map():
+	bg = ""
+	brush = ""
+	target_tint = -1
 	floating = 0
 	source_tiles = []
 	palette.only_used = false
@@ -490,7 +723,7 @@ func new_map():
 	future.clear()
 	field.text = ""
 	file_name = ""
-	saved = Maps.encode(items,extent,scenery,floating)
+	saved = Maps.encode(items,extent,scenery,floating,bg)
 	select_tool(1)
 
 func make_modal() -> Control:
@@ -532,7 +765,7 @@ func save_map():
 	else: write_map(path,title)
 
 func write_map(path: String,title: String,as_template := false):
-	var source := Maps.encode(items,extent,scenery,floating)
+	var source := Maps.encode(items,extent,scenery,floating,bg)
 	if Maps.decode(source).has("error"):
 		say("超出地图数据限制，无法保存",true)
 		return
@@ -610,16 +843,19 @@ func open_list(templates := false):
 				return
 			close_modal()
 			hide()
-			game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating)
-		elif Maps.encode(items,extent,scenery,floating)!=saved:
-			confirm("打开地图会替换当前未保存的修改，继续吗？",restore.bind(doc.items,title,doc.extent,doc.theme,doc.floating))
-		else: restore(doc.items,title,doc.extent,doc.theme,doc.floating)
+			game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg)
+		elif Maps.encode(items,extent,scenery,floating,bg)!=saved:
+			confirm("打开地图会替换当前未保存的修改，继续吗？",restore.bind(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg","")))
+		else: restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""))
 	list.item_activated.connect(func(_i): use_map.call())
 	button(panel,"返回",58,708,200,cancel)
 	button(panel,"模板文件夹" if templates else "地图文件夹",284,708,300,func(): OS.shell_open(ProjectSettings.globalize_path(folder)))
 	button(panel,"使用模板" if templates else "开始游戏" if in_browser else "打开",610,708,372,use_map,true)
 
-func restore(content: Array,title: String,new_size := Maps.DEFAULT_SIZE,new_theme := "",free_flags := 0):
+func restore(content: Array,title: String,new_size := Maps.DEFAULT_SIZE,new_theme := "",free_flags := 0,new_bg := ""):
+	bg = new_bg
+	brush = ""
+	target_tint = -1
 	floating = free_flags
 	source_tiles = content.duplicate(true)
 	palette.only_used = false
@@ -631,7 +867,7 @@ func restore(content: Array,title: String,new_size := Maps.DEFAULT_SIZE,new_them
 	fit_map()
 	close_modal()
 	items = content
-	saved = Maps.encode(items,extent,scenery,floating)
+	saved = Maps.encode(items,extent,scenery,floating,bg)
 	file_name = title
 	field.text = title
 	history.clear()
@@ -656,7 +892,7 @@ func play():
 	if not validate_map(): return
 	testing = true
 	hide()
-	game.start_custom(items.duplicate(true),extent,scenery,false,floating)
+	game.start_custom(items.duplicate(true),extent,scenery,false,floating,bg)
 
 func set_extent(value: Vector2) -> bool:
 	if value.x<320 or value.y<240 or value.x>Maps.MAX_SIDE or value.y>Maps.MAX_SIDE: return false
@@ -725,8 +961,8 @@ func _unhandled_key_input(event):
 	elif event.keycode==KEY_F: fit_map()
 	elif event.keycode==KEY_R: turn()
 
-func commit(next: Array,new_size := extent) -> bool:
-	if next==items and new_size==extent: return false
+func commit(next: Array,new_size := extent,new_bg := bg) -> bool:
+	if next==items and new_size==extent and new_bg==bg: return false
 	var seen := {}
 	for t in next:
 		var r := Maps.bounds(t)
@@ -734,15 +970,22 @@ func commit(next: Array,new_size := extent) -> bool:
 			say("物件超出边界",true)
 			return false
 		var key = r if t.kind in Maps.TERRAIN else Vector2(t.x,t.y)
-		if t.kind in Maps.ART: key = t.kind+str(r)
+		if t.kind=="lesson" and not Rect2(Vector2.ZERO,new_size).has_point(Vector2(t.x+t.dx,t.y+t.dy)):
+			say("教学提示的触发中心超出地图，请调整偏移。",true)
+			return false
+		if t.kind in Maps.EXTRAS or t.kind in Maps.ART or t.kind in Maps.ZONES: key = t.kind+str(r)
 		if seen.has(key):
 			say("该位置已有相同范围的物件，未重复放置",true)
 			return false
 		seen[key] = true
+	if next.filter(func(t): return t.kind=="gem").size()>3:
+		say("每关最多放置 3 颗水晶之心",true)
+		return false
 	if next.size()>256:
 		say("每张地图最多 256 个物件",true)
 		return false
-	history.append([items,extent])
+	history.append([items,extent,bg])
+	bg = new_bg
 	if history.size()>game.editor_history: history.pop_front()
 	items = next
 	extent = new_size
@@ -754,15 +997,18 @@ func commit(next: Array,new_size := extent) -> bool:
 
 func rewind(source: Array,target: Array,message: String):
 	if source.is_empty(): return
-	target.append([items,extent])
+	target.append([items,extent,bg])
 	var state = source.pop_back()
 	items = state[0]
+	bg = state[2]
+	for b in swatches: b.queue_redraw()
 	if extent!=state[1]:
 		extent = state[1]
 		fit_map()
 	selected.clear()
 	properties.hide()
 	dragging = false
+	sync_inspector()
 	say(message)
 	redraw()
 
@@ -804,7 +1050,7 @@ func paste(duplicate_in_place := false):
 	if clipboard.is_empty(): return
 	var group := []
 	for t in clipboard:
-		if t.kind not in ["block","platform","spring","spike","decor","background"]:
+		if t.kind not in Maps.ZONES and t.kind not in ["block","platform","spring","spike","decor","background","checkpoint"]:
 			var conflict := false
 			for old in items:
 				if old.kind==t.kind or (t.kind.ends_with("goal") and old.kind.ends_with("goal") and "goal" in [t.kind,old.kind]):
@@ -839,7 +1085,12 @@ func paste(duplicate_in_place := false):
 	say("已粘贴 %d 个物件" % group.size()+("，已跳过重复起点或终点" if group.size()!=clipboard.size() else ""))
 
 func group_delta() -> Vector2:
-	var delta := cursor-anchor
+	var delta := (raw_cursor-raw_anchor).snapped(Vector2.ONE*(game.editor_snap if snap else 1))
+	if not selected.is_empty():
+		var group := []
+		for i in selected: group.append(items[i])
+		var rect := group_rect(group)
+		delta += snap_rect(Rect2(rect.position+delta,rect.size),selected,items[selected[0]].kind)
 	for i in selected:
 		var r := Maps.bounds(items[i])
 		delta = delta.clamp(-r.position,extent-r.end)
@@ -878,6 +1129,7 @@ func find_item(pos: Vector2) -> int:
 			var hit := Maps.bounds(t).grow(3)
 			if t.kind=="platform" and t.get("skin","")!="":
 				hit = hit.merge(Maps.collider(Maps.terrain(t)).expand(Maps.collider(Maps.terrain(t)).get_center()-Maps.normal(t)*48))
+			if t.kind in Maps.EXTRAS: hit = hit.grow(maxf(0,13.0/zoom-28))
 			if hit.has_point(pos): return i
 	return -1
 
@@ -893,31 +1145,58 @@ func preview() -> Dictionary:
 		moved.y += int(cursor.y-anchor.y)
 		return moved
 	if tool==9: return {}
-	if tool in [1,10,11,12]:
+	if tool in [1,10,11,12,22] or palette_kind() in Maps.ZONES:
 		if not dragging: return {}
 		var a := anchor.min(cursor)
 		var block := {"kind":"platform" if tool==10 else "block","x":int(a.x),"y":int(a.y),"w":maxi(20,absi(int(cursor.x-anchor.x))),"h":maxi(20,absi(int(cursor.y-anchor.y)))}
+		if palette_kind() in Maps.ZONES:
+			block.kind = palette_kind()
+			if block.kind=="boost" and boost_angle>=0: block.rotation = boost_angle
+			return block
+		if tool==22:
+			block.kind = "collapse"
+			block.fall_delay = 1.0
+			block.restore_delay = 3.0
+		if block.kind in Maps.TERRAIN and tool in [1,10,22] and target_tint!=-1: block.color = target_tint
 		if tool in [11,12]:
-			if not Tiles.image(selected_skin): return {}
+			if not Tiles.image(selected_skin) and (tool==11 or brush==""): return {}
 			block.kind = "decor" if tool==11 else "background"
-			if anchor==cursor:
+			if anchor==cursor and selected_skin!="":
 				var native := Tiles.image(selected_skin).get_size()
 				var size_ := (native*minf(240.0/maxf(native.x,native.y),4.0)).round()
 				block.w = maxi(20,int(size_.x))
 				block.h = maxi(20,int(size_.y))
-		if selected_skin!="": block.skin = selected_skin
-		if tool==10 and angle: block.rotation = angle
+		if selected_skin!="":
+			block.skin = selected_skin
+			if flat: block.flat = flat
+		elif brush!="" and block.kind in Maps.PAINT: block.paint = brush
+		if tool in [10,11,12] and angle:
+			block.rotation = angle
+			if tool in [11,12] and anchor==cursor and angle%180:
+				var width: int = block.w
+				block.w = block.h
+				block.h = width
+		if tool in [11,12] and anchor==cursor:
+			var delta := snap_rect(Maps.bounds(block),[],block.kind)
+			block.x += int(delta.x)
+			block.y += int(delta.y)
 		return block
-	var t := {"kind":Maps.KINDS[tool-1],"x":int(cursor.x),"y":int(cursor.y)}
-	if selected_skin!="": t.skin = selected_skin
+	var t := {"kind":palette_kind(),"x":int(cursor.x),"y":int(cursor.y)}
+	if selected_skin!="":
+		t.skin = selected_skin
+		if flat: t.flat = flat
+	elif brush!="" and t.kind in Maps.PAINT: t.paint = brush
 	if tool in [7,8]: configure(t)
-	if Maps.free_placement(t.kind,floating): return t
+	if t.kind=="lesson": t.merge({"text":"教学提示","radius":300,"dx":0,"dy":mini(160,int(extent.y)-1-t.y),"who":-1,"actions":[],"rule":0})
+	if t.kind in Maps.EXTRAS or Maps.free_placement(t.kind,floating): return t
 	var n := Maps.normal(t)
 	var axis := n.orthogonal().abs()
-	var best := 61.0
+	var best := minf(32,12/maxf(zoom,0.1)) if snap else 0.0
 	for b in items:
 		if b.kind not in Maps.TERRAIN: continue
-		var rect := Maps.bounds(b)
+		var team: int = 0 if t.kind.begins_with("blue_") else 1 if t.kind.begins_with("pink_") else t.get("color",-1)
+		if b.get("color",-1) not in [-1,team]: continue
+		var rect := Maps.collider(Maps.terrain(b))
 		if cursor.dot(axis)<rect.position.dot(axis) or cursor.dot(axis)>rect.end.dot(axis): continue
 		var shift := Maps.face(rect,n)-cursor.dot(n)
 		if absf(shift)<best:
@@ -936,11 +1215,21 @@ func place(t: Dictionary):
 		say("超出地图边界，请往内移动",true)
 		return
 	var next := items.duplicate()
+	if tool==21:
+		lesson_dialog(t,true)
+		return
 	if tool==0: next[moving] = t
 	elif tool in [7,8] and moving>=0 and items[moving].kind==t.kind:
 		var edited: Dictionary = items[moving].duplicate()
 		configure(edited)
-		if selected_skin!="": edited.skin = selected_skin
+		if selected_skin!="":
+			edited.skin = selected_skin
+			if flat: edited.flat = flat
+			else: edited.erase("flat")
+			edited.erase("paint")
+		elif brush!="":
+			edited.paint = brush
+			edited.erase("skin")
 		next[moving] = edited
 	else:
 		if tool in [2,3,4,5,6]:
@@ -957,7 +1246,8 @@ func _gui_input(event):
 	var local: Vector2 = event.position-BOARD.position
 	var point: Vector2 = (local-pan)/zoom
 	over = BOARD.has_point(event.position) and Rect2(Vector2.ZERO,extent).has_point(point)
-	cursor = point.snapped(Vector2.ONE*(game.editor_snap if snap else 1)).clamp(Vector2.ZERO,extent)
+	raw_cursor = point
+	cursor = snap_point(point).clamp(Vector2.ZERO,extent)
 	redraw()
 	if event is InputEventMouseMotion and panning:
 		pan = local-pan_start
@@ -994,6 +1284,7 @@ func _gui_input(event):
 			delete_selected()
 	elif event.button_index==MOUSE_BUTTON_LEFT:
 		anchor = cursor
+		raw_anchor = point
 		moving = index
 		if tool==0:
 			if event.shift_pressed and index>=0:
@@ -1026,8 +1317,8 @@ func draw_map():
 	var area := Rect2(Vector2.ZERO,extent)
 	var view := area.intersection(Rect2(-pan/zoom,BOARD.size/zoom))
 	if not view.has_area(): return
-	canvas.draw_rect(view,Color.WHITE)
-	if scenery!="":
+	canvas.draw_rect(view,Color(bg) if bg!="" else Color.WHITE)
+	if scenery!="" and bg=="":
 		Worlds.sky(canvas,view,extent,scenery)
 		var gray := Color("dfe4eb")
 		var outer := Rect2(-pan/zoom,BOARD.size/zoom)
@@ -1059,6 +1350,9 @@ func draw_map():
 			if tool==0 and selected.has(i):
 				t = preview() if dragging and resizing else shifted(t,delta)
 				outlines.append(Maps.bounds(t))
+				if t.has("skin") and selected.size()==1:
+					t = t.duplicate()
+					t.flat = flat
 			if t.kind=="spring" or view.intersects(Maps.bounds(t).grow(60)): paint(t)
 	for r in outlines: canvas.draw_rect(r,ACCENT,false,3/zoom)
 	if dragging and moving<0 and tool==0:
@@ -1080,51 +1374,247 @@ func draw_map():
 func paint(t: Dictionary):
 	var r := Maps.bounds(t)
 	var pos := Vector2(t.x,t.y)
-	var c: Color = COLORS[t.get("color",-1)]
+	if t.kind in Maps.EXTRAS:
+		paint_extra(t,pos)
+		return
+	if t.kind in Maps.ZONES or t.kind=="checkpoint":
+		game.Zones.draw(canvas,t,game.ui.font,Vector2.ZERO,scenery in ["story1","story2","story3","story4","story5","story6"])
+		return
+	var c: Color = Tiles.base_color(t,COLORS[2])
 	var id: String = t.get("skin","")
 	var textured := Tiles.image(id)!=null
-	if textured and t.kind=="block":
-		Tiles.fill(canvas,id,r,Rect2(-pan/zoom,BOARD.size/zoom))
+	if textured and t.kind in ["block","collapse"]:
+		Tiles.fill(canvas,id,r,Rect2(-pan/zoom,BOARD.size/zoom),t.get("flat",0))
 	if t.kind in Maps.ART:
 		Tiles.scenery(canvas,t,r,wind,Transform2D(0,Vector2.ONE*zoom,0,pan))
 		return
 	if textured and t.kind in ["spring","spike"]:
 		canvas.draw_set_transform(pan+pos*zoom,deg_to_rad(t.get("rotation",0)),Vector2.ONE*zoom)
-		Tiles.draw(canvas,id,Rect2(-36,-36,72,36))
-		canvas.draw_line(Vector2(-36,-2),Vector2(36,-2),c,4)
+		Tiles.stamp(canvas,id,Rect2(-float(t.get("w",72))/2,-t.get("h",36),t.get("w",72),t.get("h",36)),t.get("flat",0))
+		canvas.draw_line(Vector2(-float(t.get("w",72))/2,-2),Vector2(float(t.get("w",72))/2,-2),c,4)
 		canvas.draw_set_transform(pan,0,Vector2.ONE*zoom)
 		if t.kind=="spike": return
 	match t.kind:
-		"block","platform":
-			if not textured and t.kind=="block": canvas.draw_rect(r,Color("444854"))
+		"block","platform","collapse":
+			if not textured and t.kind in ["block","collapse"]: canvas.draw_rect(r,Tiles.base_color(t,Color("444854")))
 			if t.kind=="platform":
 				var strip := Maps.collider(Maps.terrain(t))
-				Tiles.platform(canvas,id,strip,t.get("rotation",0),Transform2D(0,Vector2.ONE*zoom,0,pan))
+				if not textured: canvas.draw_rect(strip,Tiles.base_color(t,Color("43506c")))
+				else: Tiles.platform(canvas,id,strip,t.get("rotation",0),Transform2D(0,Vector2.ONE*zoom,0,pan),t.get("flat",0))
 				var n := Maps.normal(t)
-				var pt := strip.get_center()-n*15
-				canvas.draw_polyline(PackedVector2Array([pt-n.orthogonal()*9,pt+n*8,pt+n.orthogonal()*9]),ACCENT,3,true)
-			if tool==0 and (t.kind=="block" or t==selected_item()): canvas.draw_rect(Rect2(r.end-Vector2(18,18),Vector2(16,16)),Color("c3d7ff"))
-		"spike": canvas.draw_colored_polygon(Maps.spike_points(t.x,t.y,t.get("rotation",0)),c)
+				Tiles.arrows(canvas,strip,n)
+			if tool==0 and (t.kind in ["block","collapse"] or t==selected_item()): canvas.draw_rect(Rect2(r.end-Vector2(18,18),Vector2(16,16)),Color("c3d7ff"))
+		"spike": canvas.draw_colored_polygon(Maps.spike_points(t.x,t.y,t.get("rotation",0),t.get("w",72),t.get("h",36)),c)
 		"spring":
 			var deg: int = t.get("rotation",0)
 			var v: float = game.spring_speed(t.power,t.get("fixed_power",false))
 			var n := Maps.normal(t)
 			if v>=1 and v<=4000:
-				paths.draw_path(canvas,paths.trace(pos,deg,v,game),Color(c,0.8),2/zoom,false)
+				paths.draw_path(canvas,paths.trace(pos,deg,v,game,t.color),Color(c,0.8),2/zoom,false)
 			canvas.draw_set_transform(pan+pos*zoom,deg_to_rad(deg),Vector2.ONE*zoom)
-			if not textured: canvas.draw_polyline(PackedVector2Array([Vector2(-32,-4),Vector2(24,-12),Vector2(-24,-20),Vector2(32,-30)]),c,6)
-			if not textured: canvas.draw_line(Vector2(-36,-34),Vector2(36,-34),c,6)
+			if not textured: canvas.draw_polyline(PackedVector2Array([Vector2(-0.44*t.get("w",72),-0.11*t.get("h",36)),Vector2(0.33*t.get("w",72),-0.33*t.get("h",36)),Vector2(-0.33*t.get("w",72),-0.56*t.get("h",36)),Vector2(0.44*t.get("w",72),-0.83*t.get("h",36))]),c,6)
+			if not textured: canvas.draw_line(Vector2(-float(t.get("w",72))/2,-t.get("h",36)),Vector2(float(t.get("w",72))/2,-t.get("h",36)),c,6)
 			canvas.draw_set_transform(pan,0,Vector2.ONE*zoom)
 			var text_at := pos+n*58+Vector2(-55,8)
 			if n.x!=0: text_at = pos+n*80+Vector2(-55,-14)
 			canvas.draw_string(game.ui.font,text_at,str(int(v)),HORIZONTAL_ALIGNMENT_CENTER,110,22,c)
 		"blue_spawn","pink_spawn":
 			canvas.draw_rect(r,COLORS[int(t.kind=="pink_spawn")])
-			if textured: Tiles.draw(canvas,id,r)
+			if textured: Tiles.stamp(canvas,id,r,t.get("flat",0))
 			canvas.draw_string(game.ui.font,pos-Vector2(32,30),"起",HORIZONTAL_ALIGNMENT_CENTER,64,32,Color.WHITE)
 		_:
 			var color: Color = Color("e6657f") if t.kind=="goal" else COLORS[int(t.kind=="pink_goal")]
 			canvas.draw_rect(r,Color(color,0.09))
-			if textured: Tiles.draw(canvas,id,Rect2(pos-Vector2(32,164),Vector2(64,64)))
+			if textured: Tiles.stamp(canvas,id,Rect2(pos-Vector2(32,164),Vector2(64,64)),t.get("flat",0))
 			canvas.draw_rect(Rect2(t.x-110,t.y-7,220,7),color)
 			canvas.draw_string(game.ui.font,pos-Vector2(110,78),"共同终点" if t.kind=="goal" else "终点",HORIZONTAL_ALIGNMENT_CENTER,220,30,color)
+
+func paint_extra(t: Dictionary,pos: Vector2):
+	var scale_ := maxf(1,13.0/(zoom*28))
+	match t.kind:
+		"anchor":
+			canvas.draw_circle(pos,27*scale_,Color("60431e"))
+			canvas.draw_circle(pos,20*scale_,Color("ffce63"))
+			canvas.draw_circle(pos,10*scale_,Color("60431e"))
+		"gem":
+			var points := PackedVector2Array()
+			for v in [Vector2(0,-12),Vector2(14,-22),Vector2(28,-10),Vector2(24,5),Vector2(0,27),Vector2(-24,5),Vector2(-28,-10),Vector2(-14,-22),Vector2(0,-12)]:
+				points.append(pos+v*scale_)
+			canvas.draw_colored_polygon(points,Color("ffc63c"))
+			canvas.draw_polyline(points,Color("60431e"),4*scale_,true)
+		"lesson":
+			var center := pos+Vector2(t.dx,t.dy)
+			if t==selected_item() or tool==21 or (dragging and moving>=0 and items[moving].kind=="lesson"):
+				canvas.draw_circle(center,t.radius,Color(ACCENT,0.07))
+				canvas.draw_arc(center,t.radius,0,TAU,72,ACCENT,2/zoom,true)
+				canvas.draw_dashed_line(pos,center,ACCENT,2/zoom,10/zoom)
+				canvas.draw_circle(center,5/zoom,ACCENT)
+			canvas.draw_circle(pos,27*scale_,ACCENT)
+			canvas.draw_string(game.ui.font,pos+Vector2(-30,11)*scale_,"T",HORIZONTAL_ALIGNMENT_CENTER,60*scale_,int(34*scale_),Color.WHITE)
+			if zoom>0.29 or t==selected_item():
+				canvas.draw_string(game.ui.font,pos+Vector2(-320,-38*scale_),t.text,HORIZONTAL_ALIGNMENT_CENTER,640,30,INK)
+
+func lesson_choice(panel,x,y,w,choices: Array,value: int) -> OptionButton:
+	var menu := OptionButton.new()
+	menu.position = Vector2(x,y)
+	menu.size = Vector2(w,60)
+	style(menu,25)
+	menu.add_theme_stylebox_override("normal",box(Color("edf0f4")))
+	menu.get_popup().add_theme_font_override("font",game.ui.font)
+	menu.get_popup().add_theme_font_size_override("font_size",23)
+	for choice in choices: menu.add_item(choice)
+	menu.select(value)
+	panel.add_child(menu)
+	return menu
+
+func lesson_dialog(t: Dictionary,placing: bool):
+	if t.get("kind")=="collapse":
+		collapse_dialog(t)
+		return
+	if t.is_empty(): return
+	var panel := make_modal()
+	label(panel,"教学提示",60,36,920,41)
+	label(panel,"文字在标记处显示，进入触发范围淡入，离开后淡出。",60,105,920,25)
+	var text := LineEdit.new()
+	text.position = Vector2(60,165)
+	text.size = Vector2(920,62)
+	text.name = "LessonText"
+	text.max_length = 64
+	text.placeholder_text = "输入教学文字"
+	text.text = "" if placing else t.text
+	style(text,28)
+	panel.add_child(text)
+	label(panel,"触发角色",60,255,410,23)
+	label(panel,"触发条件",530,255,420,23)
+	var who := lesson_choice(panel,60,298,445,["任一角色","小蓝","小粉"],t.who+1)
+	var rule := lesson_choice(panel,530,298,450,["靠近","摆荡时靠近","崖边牵手（自动选高处角色）"],t.rule)
+	var fields := []
+	for i in 3:
+		var x := 60+i*315
+		label(panel,["触发半径  1–4096","中心偏移 X  右为正","中心偏移 Y  下为正"][i],x,385,300,23)
+		var input := LineEdit.new()
+		input.position = Vector2(x,430)
+		input.size = Vector2(290,56)
+		style(input,25)
+		input.name = ["Radius","OffsetX","OffsetY"][i]
+		input.text = str([t.radius,t.dx,t.dy][i])
+		panel.add_child(input)
+		fields.append(input)
+	var content := LineEdit.new()
+	content.position = Vector2(60,495)
+	content.size = Vector2(920,48)
+	content.max_length = 300
+	content.placeholder_text = "正文内容，可独立于标题填写"
+	content.text = t.get("content","")
+	style(content,23)
+	panel.add_child(content)
+	var choices := ["无","左移","右移","跳跃","蹲下 / 伸手","坚定不移","奉献","钩锁"]
+	var actions := []
+	var roles := []
+	for i in 6:
+		var x := 60+(i%2)*470
+		var y := 552+floori(i/2.0)*48
+		roles.append(lesson_choice(panel,x,y,208,["小蓝","小红","触发角色","非触发角色"],t.get("roles",[])[i] if t.get("roles",[]).size()>i else 2))
+		actions.append(lesson_choice(panel,x+214,y,231,choices,t.actions[i]+1 if t.actions.size()>i else 0))
+		roles[-1].size.y = 42
+		actions[-1].size.y = 42
+	var error := label(panel,"",60,694,920,23)
+	error.add_theme_color_override("font_color",Color("b5303b"))
+	button(panel,"取消",60,725,250,close_modal)
+	button(panel,"应用提示",655,725,325,func():
+		if text.text.strip_edges()=="":
+			error.text = "请输入教学文字"
+			return
+		for input in fields:
+			if not input.text.is_valid_int() or input.text.length()>7:
+				error.text = "半径和偏移需要填写整数"
+				return
+		var out := t.duplicate(true)
+		out.text = text.text.strip_edges()
+		out.who = who.selected-1
+		out.rule = rule.selected
+		out.radius = int(fields[0].text)
+		out.dx = int(fields[1].text)
+		out.dy = int(fields[2].text)
+		if out.radius<1 or out.radius>4096 or not Rect2(Vector2.ZERO,extent).has_point(Vector2(out.x+out.dx,out.y+out.dy)):
+			error.text = "请将半径设为 1–4096，并确保触发中心位于地图内"
+			return
+		out.content = content.text
+		out.actions = []
+		out.roles = []
+		for i in actions.size():
+			if actions[i].selected>0:
+				out.actions.append(actions[i].selected-1)
+				out.roles.append(roles[i].selected)
+		close_modal()
+		if placing:
+			if commit(items+[out]):
+				select_tool(0)
+				selected = [items.size()-1]
+				sync_inspector()
+		else: change_selected(out)
+	,true)
+	text.grab_focus()
+
+func collapse_dialog(t: Dictionary):
+	var panel := make_modal()
+	label(panel,"坍塌板",60,50,900,40)
+	var fields := []
+	for i in 2:
+		label(panel,["踩上后坍塌秒数","消失后恢复秒数（有人阻挡时等待）"][i],60,180+i*140,900,27)
+		var input := LineEdit.new()
+		input.position = Vector2(60,230+i*140)
+		input.size = Vector2(900,60)
+		input.text = str(t.get("fall_delay" if i==0 else "restore_delay",1 if i==0 else 3))
+		style(input,28)
+		panel.add_child(input)
+		fields.append(input)
+	button(panel,"取消",60,650,250,close_modal)
+	button(panel,"应用",660,650,320,func():
+		for input in fields:
+			if not input.text.is_valid_float() or float(input.text)<0.1 or float(input.text)>120: return
+		close_modal()
+		change_selected({"fall_delay":float(fields[0].text),"restore_delay":float(fields[1].text)})
+	,true)
+
+# Compare actual surfaces after the ordinary grid fallback.
+func snap_point(point: Vector2) -> Vector2:
+	var result := point.snapped(Vector2.ONE*(game.editor_snap if snap else 1))
+	if not snap: return result
+	var threshold := minf(24,10/maxf(zoom,0.1))
+	var best := Vector2.ONE*threshold
+	for i in items.size():
+		if dragging and selected.has(i): continue
+		var t: Dictionary = items[i]
+		if t.kind not in Maps.TERRAIN: continue
+		var rect := Maps.collider(Maps.terrain(t))
+		for axis in 2:
+			var other := 1-axis
+			if point[other]<rect.position[other]-threshold or point[other]>rect.end[other]+threshold: continue
+			for edge in [rect.position[axis],rect.end[axis]]:
+				var gap := absf(point[axis]-edge)
+				if gap<best[axis]:
+					best[axis] = gap
+					result[axis] = edge
+	return result
+
+func snap_rect(rect: Rect2,exclude: Array,kind: String) -> Vector2:
+	if not snap or kind in ["background","lesson","anchor","gem"]: return Vector2.ZERO
+	var threshold := minf(24,10/maxf(zoom,0.1))
+	var best := Vector2.ONE*threshold
+	var correction := Vector2.ZERO
+	for i in items.size():
+		if exclude.has(i): continue
+		var t: Dictionary = items[i]
+		if t.kind not in Maps.TERRAIN: continue
+		var target := Maps.collider(Maps.terrain(t))
+		for axis in 2:
+			var other := 1-axis
+			if rect.end[other]<target.position[other]-threshold or rect.position[other]>target.end[other]+threshold: continue
+			for edge in [target.position[axis],target.end[axis]]:
+				for moving_edge in [rect.position[axis],rect.end[axis]]:
+					var gap: float = edge-moving_edge
+					if absf(gap)<best[axis]:
+						best[axis] = absf(gap)
+						correction[axis] = gap
+	return correction

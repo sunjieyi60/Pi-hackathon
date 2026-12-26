@@ -2,11 +2,12 @@ extends RefCounted
 
 const Valley = preload("res://valley.gd")
 const Tiles = preload("res://tile_library.gd")
-const NAMES := ["风信山谷","霜月松林","糖果群岛","落日沙丘"]
+const NAMES := ["风信山谷","霜月松林","糖果群岛","落日沙丘","双色接力"]
 const THEMES := ["valley","frost","candy","dusk"]
-const DETAILS := ["草地、溪桥与秋林","雪松、冰岩与云台","奶油地层与饼干台","砂岩、棕榈与绳桥"]
+const DETAILS := ["草地、溪桥与秋林","雪松、冰岩与云台","奶油地层与饼干台","砂岩、棕榈与绳桥","加速、禁区、技能限制和检查点"]
 
 static func built_in(i: int) -> Dictionary:
+	if i==4: return preload("res://relay.gd").build()
 	if i==0: return {"items":Valley.build(),"extent":Valley.SIZE,"theme":"valley","floating":0}
 	var items := []
 	var layout: Array = [
@@ -43,7 +44,7 @@ static func sky(c: CanvasItem,view: Rect2,extent: Vector2,theme: String):
 	var i := THEMES.find(theme)-1
 	if i<0: return
 	var region := Rect2(Vector2.ZERO,extent)
-	c.draw_rect(region,Color(["7793bf","f9d7ec","f5ac84"][i]))
+	c.draw_rect(region,Color(["eee8dc","f4efdb","f5e3ca"][i]))
 	var x := (view.get_center().x-960)*0.91
 	c.draw_circle(Vector2(1280+x,240),112,Color("fff4ce"))
 	Valley.repeat_layer(c,view,"sky_cloudLayer2",180,1640,720,0.16,Color("ffffffa0"))
