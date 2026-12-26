@@ -357,3 +357,13 @@ platform_audio_test.gd 的 14 项检查通过，覆盖位移触发、传送排�
 carry_pressure_test.gd 在修改前复现悬空不能释放、单键不能朝向投掷、空手受压卡住和下沉、持物受压卡住。修改后验证悬空水平滑动、两侧受阻放手、左向单键投掷、空手与持物的受压及顶棚场景、正常下落物体压头后走出，全部通过。测试记录角色脚底最深位置，未低于所在层地板。carry_pressure_lan_test.gd 两个本机进程中，客机悬空松手、恢复下落、重试后无方向投掷均由房主确认。carry_test.gd、carry_usage_test.gd、carry_feedback_test.gd、test.gd 回归通过。
 
 地图数据格式不变。联机协议升至 24，双方需更新工程。未在两台物理设备上验证。
+
+## 标题、动态表现与主线 01–06 内置替换
+
+Godot 4.8，F5 进入标题。首次回车展开主菜单，方向键上下或 W、S 选中，回车或鼠标确认。返回标题直接显示菜单。标题的四段实机演示每段 9 秒，使用真实角色输入与移动、碰撞、持物逻辑，不开始关卡计时、联机或成就记录。title_demo.gd 控制场景和输入时机，title_art.gd 控制标题和入场，interface.gd 管理文字选项。编辑器工具保留按钮。
+
+主线 01–06 的来源是本机 maps 里的六份同名 JSON，写入前逐份比对 campaign.cfg 的应用版本，内容完全一致。authored_levels.gd 保留原编辑器文档，按原有版本解码。未写入用户地图或存档。与内置内容完全相同的应用记录不再标为「已修改」，今后仍可在编辑器另存、应用和恢复。主线 07、08 地形沿用原有生成逻辑。第 05 关保留分色终点，第 06 关保留八件组合物体，无水晶和检查点，成就页和本局结算跳过缺少必要机关且尚未获得的成就，已取得的记录保留。
+
+landscape.gd 负责章节背景，装饰绘制不参与碰撞。motion_fx.gd 负责动作粒子、入关名称和水晶反馈。水晶在原处闪开并飞向计数，抵达时播放一次高音回应。死亡复活不重复播放章节名称。
+
+实际运行通过 presentation_test.gd、campaign_test.gd、story_editor_test.gd、map_test.gd、test.gd、achievements_test.gd、coop_stats_test.gd、settlement_test.gd、carry_pressure_test.gd、platform_audio_test.gd。Forward+ 窗口检查标题、菜单、八章画面与水晶反馈。edited_campaign_lan_test.gd 本机两个独立进程逐关比对主客机地图。主线测试包含定点放置角色进行收集、复活、触发终点和进入下一章，未验证八关全程自然操作通关及异机延迟。旧版路线脚本 route_test.gd 中固定的地形坐标不适用于替换后的前六关。

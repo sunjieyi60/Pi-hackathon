@@ -44,10 +44,9 @@ func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await frames(5)
 	game = current_scene
+	await tap(KEY_ENTER)
 	game.prefs.path = "res://.godot/lan_check_%s.cfg" % ("host" if host else "guest")
 	game.prefs.flags.select = true
-	game.album.path = ""
-	game.album.cards = ConfigFile.new()
 	game.ui.buttons[1].pressed.emit()
 	if host:
 		game.ui.buttons[0].pressed.emit()
@@ -63,7 +62,7 @@ func run():
 	for i in keys.size():
 		var n := int(keys[i])
 		if host: game.load_chapter(n)
-		await expect(func(): return game.chapter==n and game.lan.epoch==i+1 and not game.lan.loading,"real edited chapter "+str(n))
+		await expect(func(): return game.chapter==(n if n<=6 else 0) and game.lan.epoch==i+1 and not game.lan.loading,"real edited chapter "+str(n))
 		var original = game.Campaign.build(n)
 		var expected_doc = game.Maps.decode(source_cfg.get_value("maps",keys[i])) if source_cfg.has_section_key("maps",keys[i]) else {"items":original.items,"extent":original.extent,"theme":original.theme,"floating":original.floating,"bg":original.bg}
 		var expected_source = game.Maps.encode(expected_doc.items,expected_doc.extent,expected_doc.theme,expected_doc.floating,expected_doc.bg)
@@ -84,5 +83,8 @@ func run():
 		await frames(20)
 	await frames(10)
 	game.title()
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	print("FAILURES ",failed)
 	quit(failed)

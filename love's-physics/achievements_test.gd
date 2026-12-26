@@ -14,7 +14,7 @@ func run():
 	game = current_scene
 	game.set_physics_process(false)
 	var a = game.achievements
-	check(a.enabled.size()==19,"19 curated rewards")
+	check(a.enabled.size()==28,"merged six-chapter reward catalog")
 	for id in a.enabled:
 		check(a.Icons.texture(a.definitions[id].get("icon",id))!=null,"active icon "+id)
 	game.load_chapter(4)
@@ -50,5 +50,8 @@ func run():
 	a.browse_legacy(1)
 	check(game.ui.buttons.size()==1 and a.unlocked.has("clear_1"),"old collection remains accessible")
 	game.title()
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	print("Results: ",failures," failed")
 	quit(1 if failures>0 else 0)

@@ -24,7 +24,7 @@ func setup(owner_game):
 		body.collision_mask = 1|4|8|16
 		body.platform_floor_layers = 0
 		body.platform_on_leave = CharacterBody2D.PLATFORM_ON_LEAVE_DO_NOTHING
-		var item := {"body":body,"source":source,"holder":-1,"hint":0.0,"parts":[],"bindings":[],"styles":[],"solids":[],"boards":[],"origin":body.position,"home":body.position}
+		var item := {"body":body,"source":source,"holder":-1,"release_from":-1,"hint":0.0,"parts":[],"bindings":[],"styles":[],"solids":[],"boards":[],"origin":body.position,"home":body.position}
 		game.world.add_child(body)
 		objects.append(item)
 		var parts := gather(source.parts,body.position,source.get("passable",false))
@@ -289,6 +289,8 @@ func interact():
 						break
 			held.body.position = target
 			held.holder = -1
+			held.release_from = who if not dropping and direction.y==0 else -1
+			if not dropping: game.achievements.event("throw",who)
 			held.body.velocity = Vector2.ZERO if dropping else direction.normalized()*game.throw_speed+a.velocity*game.throw_inherit
 			held.body.remove_collision_exception_with(a)
 			for wall in held.solids:
@@ -305,6 +307,8 @@ func interact():
 			var target := carry_position(nearest,a)
 			if not fits(nearest,target,who): continue
 			nearest.holder = who
+			nearest.release_from = -1
+			game.achievements.event("pickup",who)
 			nearest.carrier_position = a.position
 			nearest.carrier_crouched = a.crouched
 			nearest.hold_height = a.height
@@ -317,6 +321,26 @@ func interact():
 func carry_position(item: Dictionary,a) -> Vector2:
 	var height: float = maxf(a.height,item.get("hold_height",a.height)) if item.holder>=0 else a.height
 	return a.position-Vector2(item.source.w/2.0,height+item.source.h+10)
+
+# While a horizontal throw clears its owner, a head contact cancels only
+# downward motion. Leave walls, other players and all other contacts to the sweep.
+func slide_over_thrower(item:Dictionary,dt:float):
+	var who: int = item.release_from
+	if who<0: return
+	var body: CharacterBody2D = item.body
+	var bounds: Rect2 = game.Zones.body(game.actors[who])
+	var extent := rectangle(item)
+	if absf(body.velocity.x)<0.01 or extent.end.x<=bounds.position.x or extent.position.x>=bounds.end.x:
+		item.release_from = -1
+		return
+	if body.velocity.y<=0: return
+	for shape in body.get_children():
+		if not shape is CollisionShape2D or not applies_to_player(item,shape,who): continue
+		var rect := part_rect(item,shape)
+		var sweep := rect.merge(Rect2(rect.position+Vector2(body.velocity.x*dt,0),rect.size))
+		if sweep.end.x<=bounds.position.x or sweep.position.x>=bounds.end.x: continue
+		var gap := bounds.position.y-rect.end.y
+		if gap>=-0.1: body.velocity.y = minf(body.velocity.y,maxf(0,gap-0.5)/dt)
 
 func tick(dt: float):
 	for index in objects.size():
@@ -358,6 +382,7 @@ func tick(dt: float):
 			if body.is_on_floor() and force.is_zero_approx(): body.velocity.x = move_toward(body.velocity.x,0,game.object_brake*dt)
 			var before: Vector2 = body.position
 			var riders := riders_on(item)
+			slide_over_thrower(item,dt)
 			var fraction := player_fraction(item,body.velocity*dt,riders)
 			body.velocity *= fraction
 			body.move_and_slide()
@@ -377,7 +402,7 @@ func tick(dt: float):
 
 func packet() -> Array:
 	var state := []
-	for item in objects: state.append([item.body.position,item.body.velocity,item.holder])
+	for item in objects: state.append([item.body.position,item.body.velocity,item.holder,item.release_from])
 	return state
 
 func restore(state: Array):
@@ -390,6 +415,7 @@ func restore(state: Array):
 		item.body.position = state[i][0]
 		item.body.velocity = state[i][1]
 		item.holder = state[i][2]
+		item.release_from = state[i][3]
 		if item.holder>=0:
 			item.body.add_collision_exception_with(game.actors[item.holder])
 			for wall in item.solids: wall.add_collision_exception_with(game.actors[item.holder])

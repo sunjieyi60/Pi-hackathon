@@ -148,6 +148,7 @@ func update_lock(dt: float, seconds: float, refill: float, allow: bool):
 			tuning.chat.request("lock",0 if prefix=="blue" else 1)
 			tuning.stats.event("locks",0 if prefix=="blue" else 1)
 			tuning.audio.event("lock_on",0 if prefix=="blue" else 1)
+			tuning.achievements.event("lock",0 if prefix=="blue" else 1)
 			jump_age = -1
 			boost_axis = Vector2.ZERO
 			boost_auto = false
@@ -195,6 +196,7 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 	trim_jump(dt)
 	velocity.y = minf(terminal, velocity.y+gravity*dt)
 	if ((grounded and pressed) or head_jump) and can_stand():
+		tuning.achievements.event("jump",0 if prefix=="blue" else 1)
 		if head_jump:
 			tuning.achievements.event("head",0 if prefix=="blue" else 1)
 			tuning.stats.event("head_jumps",0 if prefix=="blue" else 1)

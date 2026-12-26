@@ -19,6 +19,7 @@ var buttons := {}
 var message: Label
 var pages := []
 var tabs := []
+var menu_actions := []
 var block_tick := false
 @onready var game = get_parent().get_parent()
 
@@ -28,7 +29,7 @@ func action(side: int,index: int) -> String:
 
 func _ready():
 	hide()
-	color = Color("faf9f6")
+	color = Color("faf5e8")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for i in 7:
 		for side in 2:
@@ -98,32 +99,32 @@ func switch_page(index: int):
 	capture = ""
 	for i in 3:
 		pages[i].visible = i==index
-		game.editor.highlight(tabs[i],i==index)
+		tabs[i].text = ("·  " if i==index else "")+["键位设置","游戏设置","声音设置"][i]+("  ·" if i==index else "")
 	message.text = "点击按键后按下新键。已有按键将互换，1–7 用于旧版关卡切换。" if index==0 else "通关后默认开启选关。联机时由房主选关，指示选项只影响本机。" if index==1 else "拖动滑块试听，归零静音。取消会恢复原音量，保存后下次启动仍然生效。"
 	refresh()
 
 func build():
 	var ui = game.editor
-	ui.label(self,"设置",190,54,600,50)
+	ui.label(self,"设置",166,99,260,52)
 	for i in 3:
 		pages.append(Control.new())
 		add_child(pages[i])
-		tabs.append(ui.button(self,["键位设置","游戏设置","声音设置"][i],700+i*278,54,250,switch_page.bind(i)))
-	ui.label(pages[0],"双人操作",190,165,270,30)
-	ui.label(pages[0],"小粉",550,165,210,30).add_theme_color_override("font_color",game.PINK.darkened(0.16))
-	ui.label(pages[0],"小蓝",830,165,210,30).add_theme_color_override("font_color",game.BLUE.darkened(0.15))
+		tabs.append(ui.button(self,["键位设置","游戏设置","声音设置"][i],93,260+i*92,250,switch_page.bind(i)))
+	ui.label(pages[0],"双人操作",465,165,270,30)
+	ui.label(pages[0],"小粉",840,165,210,30).add_theme_color_override("font_color",game.PINK.darkened(0.16))
+	ui.label(pages[0],"小蓝",1080,165,210,30).add_theme_color_override("font_color",game.BLUE.darkened(0.15))
 	for i in 7:
 		var y := 232+84*i
-		ui.label(pages[0],ROWS[i],190,y+10,295,28)
+		ui.label(pages[0],ROWS[i],465,y+10,295,28)
 		for side in 2:
 			var id := action(side,i)
-			buttons[id] = ui.button(pages[0],"",476+280*side,y,244,listen.bind(id))
-	ui.label(pages[0],"通用操作",1150,165,500,30)
+			buttons[id] = ui.button(pages[0],"",760+240*side,y,220,listen.bind(id))
+	ui.label(pages[0],"通用操作",1310,165,500,30)
 	var names := ["重试（长按 2 秒）","暂停","按键说明"]
 	var shared := ["restart","pause_game","show_keys"]
 	for i in 3:
-		ui.label(pages[0],names[i],1150,242+84*i,260,28)
-		buttons[shared[i]] = ui.button(pages[0],"",1470,232+84*i,244,listen.bind(shared[i]))
+		ui.label(pages[0],names[i],1310,242+84*i,260,28)
+		buttons[shared[i]] = ui.button(pages[0],"",1600,232+84*i,205,listen.bind(shared[i]))
 	ui.label(pages[1],"选关与游戏内指示",436,206,500,34)
 	var y := 266
 	for id in FLAGS:
@@ -150,10 +151,21 @@ func build():
 		audio_labels[bus] = ui.label(pages[2],"",1470,y_audio,200,30)
 		row += 1
 	ui.label(pages[2],"主线以动作音效为主；背景音乐保留在旧版风信山谷。",436,790,1250,24)
-	message = ui.label(self,"",190,839,1550,25)
-	ui.button(self,"恢复默认",190,925,240,reset)
-	ui.button(self,"取消",1150,925,244,cancel)
-	ui.button(self,"保存设置",1470,925,244,save,true)
+	message = ui.label(self,"",435,871,1374,25)
+	menu_actions = [ui.button(self,"恢复默认",98,626,240,reset),
+		ui.button(self,"取消",98,718,240,cancel),ui.button(self,"保存设置",98,810,240,save)]
+	for b in tabs+buttons.values()+menu_actions:
+		game.ui.plain(b)
+	for b in menu_actions: b.size.y = 54
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _draw():
+	draw_line(Vector2(388,145),Vector2(388,925),Color("ded4bc"),2,true)
+	for y in [145,925]:
+		preload("res://title_art.gd").star(self,Vector2(388,y),12,Color("c99846"))
+
+func entries() -> Array:
+	return (tabs+menu_actions+buttons.values()).filter(func(b):return b.is_visible_in_tree())
 
 func refresh():
 	for bus in audio_sliders:
@@ -161,10 +173,8 @@ func refresh():
 		audio_labels[bus].text = "静音" if audio_draft[bus]<=0 else "%d %%"%roundi(audio_draft[bus]*100)
 	for id in draft:
 		buttons[id].text = "请按键…" if id==capture else key_name(draft[id])
-		game.editor.highlight(buttons[id],id==capture)
 	for id in options:
 		buttons[id].text = "开启" if options[id] else "关闭"
-		game.editor.highlight(buttons[id],options[id])
 
 func reset():
 	audio_draft = game.audio.DEFAULTS.duplicate()
@@ -182,7 +192,7 @@ func toggle(id: String):
 
 func listen(id: String):
 	capture = id if capture!=id else ""
-	message.text = "按下希望绑定的按键，再点当前按钮取消选键。"
+	message.text = "按下希望绑定的按键，再点当前按键取消选键。"
 	refresh()
 
 func handle(event: InputEventKey):
@@ -190,6 +200,7 @@ func handle(event: InputEventKey):
 	var code := event.physical_keycode if event.physical_keycode else event.keycode
 	if capture=="":
 		if code==KEY_ESCAPE or code==keys.pause_game: cancel()
+		else: game.ui.navigate(code)
 		return
 	if code==0 or reserved(code):
 		message.text = "1–7 为选关快捷键，请换一个键。"

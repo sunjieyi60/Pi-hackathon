@@ -51,6 +51,26 @@ func run():
 	a.keys = a.HOOK
 	game.cargo.interact()
 	check(held.holder==-1 and held.body.velocity.x< -700,"plain interaction throws toward facing")
+	for side in [-1,1]:
+		for width in [76,280]:
+			var scene = game.editor.SAMPLE.duplicate(true)
+			scene[1].x = 860
+			scene[2].x = 1650
+			scene.append(item(905,764,width,76))
+			game.start_custom(scene)
+			await frames(2)
+			a = game.actors[0]
+			a.keys = a.DOWN|a.HOOK
+			game.cargo.interact()
+			held = game.cargo.objects[0]
+			var from: float = held.body.position.x
+			a.facing = side
+			for step in 26:
+				a.keys = a.HOOK if step==0 else 0
+				if width==280: a.keys |= a.LEFT if side<0 else a.RIGHT
+				game.step_motion(1.0/60)
+				await physics_frame
+			check((held.body.position.x-from)*side>300 and a.position.y<=841,"horizontal clearance %d width %d"%[side,width])
 	for scenario in 4:
 		var carrying: bool = scenario%2==1
 		var pressed = game.editor.SAMPLE.duplicate(true)

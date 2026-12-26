@@ -63,13 +63,14 @@ func reset_journey():
 
 func visit():
 	if journey.is_empty(): journey = game.stats.bag()
-	visited[game.stats.key] = {"chapter":game.chapter,"label":game.stats.level_label()}
+	visited[game.stats.key] = {"chapter":game.chapter,"label":game.stats.level_label(),
+		"awards":game.achievements.visible_ids(game.chapter,game.data) if game.chapter>0 else []}
 
 func is_final(destination: int) -> bool:
-	return not game.editor.testing and game.chapter==8 and destination==1 and completed_chapters==255
+	return not game.editor.testing and game.chapter==game.Campaign.COUNT and destination==1 and completed_chapters==game.Campaign.FULL_MASK
 
 func remember_level():
-	if game.chapter in range(1,9): completed_chapters |= 1<<(game.chapter-1)
+	if game.chapter in range(1,game.Campaign.COUNT+1): completed_chapters |= 1<<(game.chapter-1)
 	var total: int = game.data.get("gems",[]).size()
 	var gems := 0
 	for j in total:
@@ -85,23 +86,22 @@ func capture(destination: int):
 	for stage in stages:
 		total += stage.gem_total
 		gems += stage.gems
-	var chapters := []
-	for visit in visited.values():
-		if visit.chapter>0 and visit.chapter not in chapters: chapters.append(visit.chapter)
+	var available := []
+	for visit in visited.values(): available.append_array(visit.awards)
 	var awards := []
 	for id in game.achievements.enabled:
 		var d: Dictionary = game.achievements.definitions[id]
-		if d.chapter not in chapters: continue
+		if id not in available and not earned.has(id): continue
 		var got: bool = earned.has(id)
 		var hidden: bool = d.hint!="" and not got and not game.achievements.unlocked.has(id)
 		awards.append({"id":id,"title":"？？？" if hidden else d.title,"earned":got,"fresh":firsts.has(id),"hidden":hidden})
 	var id: String = game.stats.network_id+"_"+str(Time.get_ticks_usec())
-	snapshot = {"chapter_mask":completed_chapters,"journey_id":id,"chapter":game.chapter,"label":"这一局 · 我们一起走过","facts":facts,"gems":gems,"gem_total":total,"awards":awards,"stages":stages.duplicate(true),"quote":message(8,facts,gems,total)}
+	snapshot = {"chapter_mask":completed_chapters,"journey_id":id,"chapter":game.chapter,"label":"这一局 · 我们一起走过","facts":facts,"gems":gems,"gem_total":total,"awards":awards,"stages":stages.duplicate(true),"quote":message(game.Campaign.COUNT,facts,gems,total)}
 	game.stats.remember_journey({"id":id,"at":Time.get_datetime_string_from_system(false,true),"memory":snapshot})
 	game.stats.flush()
 
 func open():
-	if snapshot.is_empty() or snapshot.get("chapter_mask",0)!=255 or game.lan.is_guest(): return
+	if snapshot.is_empty() or snapshot.get("chapter_mask",0)!=game.Campaign.FULL_MASK or game.lan.is_guest(): return
 	show_page()
 	if game.lan.is_host(): reveal.rpc_id(game.lan.partner,game.lan.epoch,snapshot)
 
@@ -109,7 +109,7 @@ func open():
 func reveal(epoch: int,record: Dictionary):
 	if not game.lan.is_guest() or epoch!=game.lan.epoch or epoch==shown_epoch: return
 	if record.is_empty() or not record.has_all(["journey_id","stages","facts","chapter","awards","quote","label","gems","gem_total"]): return
-	if record.get("chapter_mask",0)!=255: return
+	if record.get("chapter_mask",0)!=game.Campaign.FULL_MASK: return
 	shown_epoch = epoch
 	snapshot = record.duplicate(true)
 	game.stats.remember_journey({"id":snapshot.journey_id,"at":Time.get_datetime_string_from_system(false,true),"memory":snapshot})
@@ -141,7 +141,7 @@ func show_page(award_page := 0):
 	game.lan.reset_controls()
 	game.ui.menu([],[])
 	var chapter: int = snapshot.chapter
-	game.ui.panel.color = Color(game.Campaign.PAPER[chapter-1]) if chapter in range(1,9) else game.ui.PAPER
+	game.ui.panel.color = Color(game.Campaign.PAPER[chapter-1]) if chapter in range(1,game.Campaign.COUNT+1) else game.ui.PAPER
 	var facts: Dictionary = snapshot.facts
 	note("我们一起走过",100,35,1720,24)
 	note(snapshot.label,100,76,1720,48)
@@ -202,17 +202,12 @@ func show_page(award_page := 0):
 	footer()
 
 func footer():
-	var next_label := "珍藏这一路" if game.chapter>0 or game.level>0 else "结束这局"
+	var next_label := "重新选关" if game.lan.active() else "回到标题"
 	if game.lan.is_guest(): next_label = "等待小粉继续"
 	game.ui.add_button(next_label,proceed,967)
-	game.ui.buttons[-1].position.x = 1000
-	game.ui.buttons[-1].size = Vector2(520,80)
-	game.ui.buttons[-1].add_theme_font_size_override("font_size",32)
 	game.ui.buttons[-1].disabled = game.lan.is_guest()
-	game.ui.add_button("回到标题",game.title,967)
-	game.ui.buttons[-1].position.x = 400
-	game.ui.buttons[-1].size = Vector2(520,80)
-	game.ui.buttons[-1].add_theme_font_size_override("font_size",32)
+	if game.lan.active(): game.ui.add_button("离开房间",game.title,1010)
+	game.ui.column(game.ui.buttons.size()-(2 if game.lan.active() else 1),948,62,29)
 
 func show_stages(page := 0):
 	if game.mode!=game.Mode.RESULT: return
@@ -224,7 +219,7 @@ func show_stages(page := 0):
 	for j in rows.size():
 		var row: Dictionary = rows[j]
 		var facts: Dictionary = row.facts
-		var y := 225+j*158
+		var y := 180+j*143
 		panel(Rect2(160,y,1600,140),Color(1,1,1,0.7))
 		note(row.label,175,y+12,510,30)
 		note("用时 %s　·　死亡 %d 次　·　水晶 %d / %d"%[game.stats.duration(facts.time),facts.deaths,row.gems,row.gem_total],670,y+17,1060,28)
@@ -232,13 +227,14 @@ func show_stages(page := 0):
 	for direction in [-1,1]:
 		game.ui.add_button("上一页" if direction<0 else "下一页",show_stages.bind(page+direction),872)
 		game.ui.buttons[-1].position.x = 400 if direction<0 else 1200
-		game.ui.buttons[-1].size = Vector2(320,65)
+		game.ui.buttons[-1].size = Vector2(320,52)
 		game.ui.buttons[-1].add_theme_font_size_override("font_size",27)
 		game.ui.buttons[-1].disabled = page+direction<0 or (page+direction)*4>=snapshot.stages.size()
 	game.ui.add_button("返回总结",show_page.bind(0),872)
 	game.ui.buttons[-1].position.x = 800
-	game.ui.buttons[-1].size = Vector2(320,65)
+	game.ui.buttons[-1].size = Vector2(320,52)
 	game.ui.buttons[-1].add_theme_font_size_override("font_size",27)
+	game.ui.column(0,767,57,27)
 	footer()
 
 func proceed():

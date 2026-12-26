@@ -1,7 +1,7 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 27
+const VERSION := 28
 # Keep replay bounded even when the connection stalls (200 ms at 60 Hz).
 const MAX_REPLAY := 12
 const EDGE_ECHO := 3
@@ -18,8 +18,6 @@ var epoch := 0
 var loading := false
 var timeout := 0.0
 var silence := 0.0
-var host_done := false
-var guest_done := false
 var held := 0
 var edges := 0
 var frame := 0
@@ -57,8 +55,6 @@ func is_host() -> bool:
 	return role==Role.HOST
 
 func reset_controls():
-	host_done = false
-	guest_done = false
 	held = 0
 	edges = 0
 	silence = 0
@@ -179,14 +175,13 @@ func start_round(n: int):
 	reset_controls()
 	loading = true
 	timeout = game.ready_timeout
-	begin.rpc_id(partner,epoch,n,false,payload.source,game.chapter,game.crystals)
+	begin.rpc_id(partner,epoch,n,game.stage_name,payload.source,game.chapter,game.crystals)
 	game.achievements.receive.rpc_id(partner,epoch,game.achievements.unlocked.keys(),true)
 	game.stats.sync(true)
 
 func reject_screen(reason: String):
 	loading = false
 	timeout = 0
-	game.opening.hide()
 	if game.world: game.world.hide()
 	game.art.hide()
 	game.mode = game.Mode.SELECT if is_host() else game.Mode.LOBBY
@@ -214,7 +209,7 @@ func wait_for_map(number: int):
 		game.waiting("等待小粉再次选关")
 
 @rpc("authority","call_remote","reliable")
-func begin(number: int,n: int,story: bool,source: String,chapter: int,mask: int):
+func begin(number: int,n: int,display_name: String,source: String,chapter: int,mask: int):
 	if not is_guest() or number<=epoch or n<0 or n>game.LEVELS.size(): return
 	epoch = number
 	reset_controls()
@@ -226,14 +221,14 @@ func begin(number: int,n: int,story: bool,source: String,chapter: int,mask: int)
 			reject_map.rpc_id(1,epoch,problem)
 			reject_screen("房主地图加载失败："+problem+"。请确认双方使用同一版本工程。")
 			return
-		if chapter in range(1,9):
+		if chapter in range(1,game.Campaign.COUNT+1):
 			game.custom = Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
 			game.custom.narration = doc.narration
 			game.custom.chapter = chapter
-			game.load_level(0,false,story)
-		else: game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg)
+			game.load_level(0)
+		else: game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg,doc.narration,display_name.left(36))
 		game.crystals = mask
-	else: game.load_level(n,false,story)
+	else: game.load_level(n)
 	ready_for_play.rpc_id(1,epoch)
 
 @rpc("any_peer","call_remote","reliable")
@@ -242,33 +237,13 @@ func ready_for_play(number: int):
 		loading = false
 		timeout = 0
 
-# Each client owns its comic timing. Only the phase barriers travel over ENet.
-func opening_done(phase: int):
-	if not active():
-		game.opening.enter_phase(phase+1)
-	elif is_guest():
-		finished_phase.rpc_id(1,epoch,phase)
-	else:
-		host_done = true
-		check_phase(phase)
-
-@rpc("any_peer","call_remote","reliable")
-func finished_phase(number: int,phase: int):
-	if not from_guest() or epoch!=number or game.mode!=game.Mode.OPENING or game.opening.phase!=phase: return
-	guest_done = true
-	check_phase(phase)
-
-func check_phase(phase: int):
-	if not host_done or not guest_done: return
-	host_done = false
-	guest_done = false
-	next_phase.rpc_id(partner,epoch,phase+1)
-	game.opening.enter_phase(phase+1)
+func unlock_partner():
+	if is_host() and partner>1: unlock_selection.rpc_id(partner,epoch)
 
 @rpc("authority","call_remote","reliable")
-func next_phase(number: int,phase: int):
-	if is_guest() and epoch==number and game.mode==game.Mode.OPENING and phase==game.opening.phase+1:
-		game.opening.enter_phase(phase)
+func unlock_selection(number:int):
+	if is_guest() and epoch==number and game.chapter==game.Campaign.COUNT:
+		game.prefs.unlock()
 
 func tick(dt: float):
 	if not active(): return

@@ -51,12 +51,15 @@ func run():
 	await frames(4)
 	game = current_scene
 	ed = game.editor
+	game.title()
 	await test_rules()
 	await test_editor()
 	game.title()
-	game.legacy_select()
+	game.editor.browse()
 	await frames(4)
-	await click(find_button(game.ui,"双色接力"))
+	var archive_list: ItemList = ed.modal.find_children("*","ItemList",true,false)[0]
+	archive_list.select(archive_list.item_count-11+3)
+	archive_list.item_activated.emit(archive_list.item_count-11+3)
 	await frames(42)
 	await shot("relay")
 	var relay: Dictionary = game.Relay.build()
@@ -120,7 +123,7 @@ func run():
 		await jump(i)
 		await walk(i,11820 if i==0 else 11670)
 	await frames(50)
-	check(game.mode==game.Mode.SELECT,"relay complete")
+	check(game.mode==game.Mode.EDITOR and ed.in_browser,"relay complete")
 	print("FAILURES ",failed)
 	quit(failed)
 

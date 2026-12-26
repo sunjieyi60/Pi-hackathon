@@ -46,8 +46,6 @@ func run():
 	game = current_scene
 	game.prefs.path = "res://.godot/lan_check_%s.cfg" % ("host" if host else "guest")
 	game.prefs.flags.select = true
-	game.album.path = ""
-	game.album.cards = ConfigFile.new()
 	game.ui.buttons[1].pressed.emit()
 	if host:
 		game.ui.buttons[0].pressed.emit()

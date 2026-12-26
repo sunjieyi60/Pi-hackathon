@@ -89,4 +89,8 @@ func run():
 	var map_rect := Rect2(ed.pan,ed.extent*ed.zoom)
 	check(map_rect.intersects(Rect2(Vector2.ZERO,ed.BOARD.size)),"fit view cannot be panned completely off map")
 	print("FAILURES ",failed)
+	current_scene.soundtrack.shutdown()
+	for voice in current_scene.audio.voices: voice.stop()
+	await process_frame
+	OS.delay_msec(180)
 	quit(failed)

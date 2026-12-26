@@ -22,6 +22,7 @@ const LESSONS := {
 var fades := PackedFloat32Array()
 
 func reset():
+	effects.reset()
 	fades.resize(game.data.get("lessons",LESSONS.get(game.level,[])).size())
 	fades.fill(0)
 
@@ -131,6 +132,7 @@ func draw_guides():
 			draw_line(center,other.position-Vector2(0,42),Color(a.tint,0.23),3,true)
 
 const Worlds = preload("res://worlds.gd")
+var effects := preload("res://motion_fx.gd").new()
 var wind := 0.0
 const Valley = preload("res://valley.gd")
 const Tiles = preload("res://tile_library.gd")
@@ -148,7 +150,10 @@ func _draw():
 	var view := Rect2(game.camera.position-span*0.5,span)
 	var story: int = int(game.data.get("theme","").trim_prefix("story")) if game.data.get("theme","").begins_with("story") else 0
 	var valley: bool = game.data.get("theme","")=="valley"
-	if game.data.get("bg","")!="": draw_rect(view,Color(game.data.bg))
+	var demo: bool = game.mode==game.Mode.TITLE
+	if demo or story>0 or game.level>0:
+		preload("res://landscape.gd").paint(self,view,game.demo.shot if demo else (story if story else game.level),wind,demo,game.data.get("bg",""))
+	elif game.data.get("bg","")!="": draw_rect(view,Color(game.data.bg))
 	elif game.level==0: Worlds.sky(self,view,game.data.extent,game.data.theme)
 	for layer in ["background","decor","spawn"]:
 		for t in game.data.get("items",[]):
@@ -191,6 +196,7 @@ func _draw():
 			Tiles.fill(self,p[6],rect,view,amount)
 		else:
 			draw_rect(rect,tint)
+			if demo and rect.size.x>100: preload("res://landscape.gd").rim(self,rect,wind)
 		if p.size()>12 and p[12]>0: draw_distance_guide(rect,p[12],true,p[14] if p.size()>14 else false)
 		if p.size()>10 and p[10]>0: Tiles.board_pattern(self,"collapse",rect)
 		if p.size()>12 and p[12]>0: Tiles.board_pattern(self,"distance",rect)
@@ -227,7 +233,7 @@ func _draw():
 		if false: team_mark(pos-Vector2(0,72),spike[2])
 		draw_colored_polygon(game.Maps.spike_points(spike[0],spike[1],spike[3],spike[4] if spike.size()>4 else 72,spike[5] if spike.size()>5 else 36),color)
 	if game.data.has("springs"):
-		if game.prefs.flags.springs: paths.prepare(game.data.land,Vector2(game.world_width,game.data.extent.y if game.level==0 else 1080),game)
+		if not demo and game.prefs.flags.springs: paths.prepare(game.data.land,Vector2(game.world_width,game.data.extent.y if game.level==0 else 1080),game)
 		for i in game.data.springs.size():
 			var pad = game.data.springs[i]
 			var c: Color = Color("677182") if pad[2]==-1 else game.actors[pad[2]].tint
@@ -242,7 +248,7 @@ func _draw():
 			c = c.lerp(Color("b4b5be"),0.65*(1-ready)*(1-kick))
 			var deg: int = pad[4] if pad.size()>4 else 0
 			var pos := Vector2(pad[0],pad[1])
-			if game.prefs.flags.springs:
+			if not demo and game.prefs.flags.springs:
 				draw_set_transform(Vector2.ZERO)
 				paths.draw_path(self,paths.trace(pos,deg,game.pad_speed(pad,i),game,pad[2]),Color(c,0.28),3,true)
 			draw_set_transform(pos,deg_to_rad(deg))
@@ -271,9 +277,9 @@ func _draw():
 				var offset := Vector2.RIGHT.rotated(j*TAU/14)*(18+150*t)
 				draw_arc(center+offset,4+12*t,0,TAU,18,Color(a.tint,1-t),3,true)
 		return
-	if game.mode==game.Mode.OPENING: return
 	CarryFeedback.draw(self,game.cargo,wind,view)
-	draw_guides()
+	if not demo: draw_guides()
+	effects.draw(self)
 	for i in 2:
 		if game.ropes[i].is_empty(): continue
 		var rope: Dictionary = game.ropes[i]
@@ -289,7 +295,7 @@ func _draw():
 			var progress: float = a.wave_age/0.32
 			draw_arc(a.position-Vector2(0,a.height/2),game.wave_radius*sqrt(progress),0,TAU,80,Color(a.tint,1-progress),8,true)
 		var prompt := hook_prompt(i) if game.level==7 or story>=3 or not game.data.get("anchors",[]).is_empty() else ""
-		if not prompt.is_empty() and (game.level!=7 or (fades[0]<0.1 and fades[2]<0.1)):
+		if not demo and not prompt.is_empty() and (game.level!=7 or (fades[0]<0.1 and fades[2]<0.1)):
 			var offset := 147 if game.swinger==1-i else 114
 			draw_string(game.ui.font,a.position-Vector2(150,offset),prompt,HORIZONTAL_ALIGNMENT_CENTER,300,26,a.tint.darkened(0.21))
 	draw_lessons()
@@ -316,10 +322,10 @@ func draw_rewards():
 	var ink := Color("5c4119")
 	for pin in game.data.anchors:
 		var center: Vector2 = pin-Vector2(0,42)
-		if game.prefs.flags.circle:
+		if game.mode!=game.Mode.TITLE and game.prefs.flags.circle:
 			draw_arc(center,game.hook_range,0,PI,96,Color(ink,0.12+0.04*sin(wind*4)),3,true)
 		for i in 2:
-			if game.prefs.flags.link and game.socket(i)==pin and not game.partner_hook(i):
+			if game.mode!=game.Mode.TITLE and game.prefs.flags.link and game.socket(i)==pin and not game.partner_hook(i):
 				draw_dashed_line(center,game.actors[i].position-Vector2(0,42),Color(ink,0.36),3,13)
 		draw_circle(center,29,ink)
 		draw_circle(center,23,Color("ffce63"))
@@ -328,20 +334,9 @@ func draw_rewards():
 	for j in game.data.gems.size():
 		var pos: Vector2 = game.data.gems[j]
 		if game.shine.has(j):
-			var t: float = game.shine[j]/0.65
-			draw_arc(pos,16+88*t,0,TAU,48,Color(gold,1-t),5,true)
-			for i in 12:
-				var d := Vector2.RIGHT.rotated(i*TAU/12)
-				draw_line(pos+d*(15+85*t),pos+d*(36+100*t),Color(ink if i%2 else gold,1-t),5,true)
+			effects.reward(self,pos,game.shine[j])
 		elif (game.crystals & (1<<j))==0:
-			pos.y += 5*sin(wind*3+j)
-			var points := PackedVector2Array()
-			for v in [Vector2(0,-12),Vector2(14,-22),Vector2(28,-10),Vector2(24,5),Vector2(0,27),Vector2(-24,5),Vector2(-28,-10),Vector2(-14,-22),Vector2(0,-12)]:
-				points.append(pos+v)
-			draw_colored_polygon(points,Color("ffc63c"))
-			draw_polyline(points,ink,4,true)
-			draw_polyline(PackedVector2Array([points[7],points[4],points[1]]),gold,3)
-			draw_line(points[2],points[6],Color.WHITE,3)
+			effects.crystal(self,pos+Vector2(0,6*sin(wind*3+j)),1.0,wind)
 
 func draw_distance_guide(rect: Rect2,threshold: float,active: bool,disappear_far := false):
 	var c := Color("917123",0.85 if active else 0.25)

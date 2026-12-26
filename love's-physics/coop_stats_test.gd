@@ -19,13 +19,13 @@ func run():
 	check(near(s.total.time,1.0) and near(s.run.time,1.0),"one second counted once")
 	game.mode = game.Mode.PAUSE
 	s.tick(3)
-	game.mode = game.Mode.OPENING
+	game.mode = game.Mode.SELECT
 	s.tick(3)
 	game.mode = game.Mode.PLAY
 	game.prefs.show()
 	s.tick(3)
 	game.prefs.hide()
-	check(near(s.total.time,1),"pause opening settings excluded")
+	check(near(s.total.time,1),"pause menus settings excluded")
 	var blue = game.actors[0]
 	var pink = game.actors[1]
 	blue.keys = blue.LOCK
@@ -103,14 +103,16 @@ func run():
 	s.tick(1)
 	s.finish()
 	check(s.levels.chapter_2.history.size()==2 and near(s.levels.chapter_2.best,1),"all clear records and fastest preserved")
-	s.path = "/tmp/physics-coop-stats-test.cfg"
+	s.path = "res://.godot/physics-coop-stats-test.cfg"
+	s.test_mode = false
+	s.dirty = true
 	s.save()
 	var saved_time: float = s.total.time
 	s.total = s.bag()
 	s.levels = {}
 	s.load_local()
 	check(near(s.total.time,saved_time) and s.levels.chapter_2.history.size()==2,"disk round trip preserves totals and history")
-	for n in 9:
+	for n in 7:
 		s.browse(n)
 		check(game.ui.buttons.size()==4,"stats page %d"%n)
 	s.history(2)
@@ -140,4 +142,7 @@ func run():
 	if game.helper>=0: game.lift(game.pull_seconds)
 	check(game.helper==-1 and s.total.rescues==rescue_before+1,"completed ledge rescue counted")
 	game.title()
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	quit(failures)

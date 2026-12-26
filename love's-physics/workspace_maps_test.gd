@@ -15,7 +15,7 @@ func run():
   var data = game.chapter_data(n)
   check(not data.has("error") and data.get("chapter")==n,"directory chapter "+str(n))
  game.load_chapter(1,true)
- check(game.mode==game.Mode.PLAY and not game.opening.visible and game.actors[0].visible,"first chapter starts directly without opening")
+ check(game.mode==game.Mode.PLAY and game.actors[0].visible,"first chapter starts directly without opening")
  game.set_physics_process(false)
  game.chat.set_process(false)
  var source = game.Maps.decode(FileAccess.get_file_as_string(game.chapter_file(1)))
@@ -81,4 +81,8 @@ func run():
  check(game.chapter_data(1).has("error"),"missing map never falls back to root snapshot")
  game.story_path=original
  print("FAILURES ",failed)
+ current_scene.soundtrack.shutdown()
+ for voice in current_scene.audio.voices: voice.stop()
+ await process_frame
+ OS.delay_msec(180)
  quit(failed)

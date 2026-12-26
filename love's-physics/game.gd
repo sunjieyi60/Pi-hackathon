@@ -113,7 +113,7 @@ const LEVELS := [
 	"goals":[Vector2(960,340),Vector2(1610,650)]}
 ]
 const Interface = preload("res://interface.gd")
-enum Mode { TITLE, SELECT, PLAY, PAUSE, FADE, LOBBY, CHOICE, CARD, EDITOR, OPENING, RESULT }
+enum Mode { TITLE, SELECT, PLAY, PAUSE, FADE, LOBBY, CARD, EDITOR, RESULT }
 const Maps = preload('res://map_format.gd')
 var editor := preload('res://map_editor.gd').new()
 var custom := {}
@@ -122,7 +122,6 @@ var narration := preload("res://chapter_narration.gd").new()
 var chat := preload("res://story_chat.gd").new()
 var stats := preload("res://coop_stats.gd").new()
 var achievements := preload("res://achievements.gd").new()
-var album := preload("res://album.gd").new()
 var cargo := preload("res://carry_objects.gd").new()
 var lan := preload("res://lan.gd").new()
 var mode := Mode.TITLE
@@ -134,6 +133,9 @@ var actors: Array = []
 var art := Art.new()
 var camera := Camera2D.new()
 var ui := Interface.new()
+var demo := preload("res://title_demo.gd").new()
+var entrance := 0.0
+var stage_name := ""
 var intro := 0.0
 var fade := 0.0
 var destination := 0
@@ -160,7 +162,6 @@ const RETRY_TIME := 2.0
 var retry_elapsed := 0.0
 var retry_latched := false
 var retry_meter := Control.new()
-var opening := preload("res://opening.gd").new()
 var tips := preload("res://key_tips.gd").new()
 
 const Relay = preload("res://relay.gd")
@@ -177,7 +178,6 @@ func _ready():
 	preload("res://tuning.gd").load_settings(self)
 	add_child(camera)
 	chime.stream = preload("res://assets/audio/glass_002.ogg")
-	chime.bus = &"SFX"
 	chime.volume_db = -6
 	chime.bus = "SFX"
 	add_child(chime)
@@ -189,12 +189,9 @@ func _ready():
 	retry_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	retry_meter.draw.connect(draw_retry)
 	ui.add_child(prefs)
-	ui.add_child(opening)
 	tips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lan.name = "Lan"
 	add_child(lan)
-	album.name = "Album"
-	add_child(album)
 	achievements.name = "Achievements"
 	chat.name = "StoryChat"
 	add_child(narration)
@@ -204,7 +201,7 @@ func _ready():
 	add_child(stats)
 	settlement.name = "Settlement"
 	add_child(settlement)
-	title()
+	title(true)
 
 var quitting := false
 
@@ -225,11 +222,21 @@ func _exit_tree():
 	chime.stop()
 
 func _input(event):
-	if mode==Mode.OPENING:
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_SPACE:
-			opening.advance()
-		get_viewport().set_input_as_handled()
-		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code: int = event.keycode if event.keycode else event.physical_keycode
+		if mode==Mode.TITLE and not demo.menu:
+			if code in [KEY_ENTER,KEY_KP_ENTER]:
+				demo.menu = true
+				demo.age = maxf(demo.age,1.84)
+				demo.impact = true
+				ui.panel.show()
+				soundtrack.emit("ui_press")
+			get_viewport().set_input_as_handled()
+			return
+		var browser: bool = mode==Mode.EDITOR and editor.in_browser and editor.visible
+		if not prefs.visible and (browser or mode in [Mode.TITLE,Mode.LOBBY,Mode.SELECT,Mode.CARD,Mode.RESULT,Mode.PAUSE]) and ui.navigate(code):
+			get_viewport().set_input_as_handled()
+			return
 	if prefs.visible and event is InputEventKey:
 		prefs.handle(event)
 		get_viewport().set_input_as_handled()
@@ -244,7 +251,7 @@ func update_rule_readouts():
 	if rule_readouts.is_empty():
 		for i in 2:
 			var note := Label.new()
-			note.position = Vector2(24 if i==1 else 1530,58)
+			note.position = Vector2(24 if i==1 else 1530,105)
 			note.size = Vector2(366,0)
 			note.add_theme_font_override("font",ui.font)
 			note.add_theme_font_size_override("font_size",23)
@@ -271,13 +278,18 @@ func _process(dt):
 	retry_meter.visible = mode==Mode.PLAY
 	if mode!=Mode.PLAY: return
 	art.wind += dt
+	art.effects.tick(self,dt)
+	if entrance>0 and not lan.loading:
+		entrance = maxf(0,entrance-dt)
+		retry_meter.queue_redraw()
 	cargo.update_feedback(dt)
 	if counter_time>0:
 		counter_time = maxf(0,counter_time-dt)
 		retry_meter.queue_redraw()
 	for j in shine.keys():
+		if shine[j]<0.89 and shine[j]+dt>=0.89: soundtrack.emit("gem_echo")
 		shine[j] += dt
-		if shine[j]>0.65: shine.erase(j)
+		if shine[j]>1.18: shine.erase(j)
 	for i in 2:
 		var a = actors[i]
 		var edge := ledge(i)
@@ -291,36 +303,23 @@ func _process(dt):
 				goal = side
 		a.offer = move_toward(a.offer,goal,dt*2.3)
 
-func title():
+func title(boot := false):
 	narration.root.hide()
 	chat.new_visit()
 	audio.stop_gameplay()
 	stats.leave()
 	settlement.reset_journey()
 	chime.stop()
-	opening.hide()
 	editor.testing = false
 	prefs.hide()
 	show_keys = false
 	lan.close()
 	editor.hide()
-	album.completed.clear()
-	narration.root.hide()
 	mode = Mode.TITLE
-	if world:
-		world.free()
-		world = null
-	actors.clear()
-	art.hide()
-	if album.cards.has_section("runs") and not album.cards.get_section_keys("runs").is_empty():
-		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,quit_game])
-	else:
-		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,quit_game])
-
-	ui.add_button("关卡成就",achievements.browse,955)
-	ui.buttons[-1].position.x = 520
-	ui.add_button("同行足迹",stats.browse,955)
-	ui.buttons[-1].position.x = 990
+	demo.start(self,boot)
+	var names := ["开始","局域网双人","关卡成就","同行足迹","地图编辑器","设置","退出"]
+	var actions := [select_level,lobby,achievements.browse,stats.browse,editor.enter,prefs.open,quit_game]
+	ui.title_menu(names,actions)
 
 func lobby(message := ""):
 	lan.close()
@@ -382,32 +381,29 @@ func load_chapter(n: int,story := false):
 
 func select_level():
 	if not prefs.flags.select:
-		load_chapter(1,true)
+		load_chapter(1)
 		return
 	mode = Mode.SELECT
 	ui.menu([],[])
-	ui.note("主线",85,44)
-	for i in 10:
-		var label: String = "%02d　%s" % [i+1,Campaign.NAMES[i]] if i<8 else ("Legacy 地图集" if i==8 else "自制地图")
-		ui.add_button(label,load_chapter.bind(i+1,i==0) if i<8 else (legacy_select if i==8 else editor.browse),200+146*floori(i/2.0))
-		ui.buttons[-1].position.x = 960+(-270 if i%2==0 else 270)-ui.buttons[-1].size.x/2
+	ui.note("主线",57,53)
+	for i in Campaign.COUNT:
+		ui.add_button("%02d　%s" % [i+1,Campaign.NAMES[i]],load_chapter.bind(i+1),0)
+	ui.add_button("自制地图",editor.browse,0)
+	ui.column(0,186,112,41)
 
-func legacy_select():
-	mode = Mode.SELECT
-	var names := []
-	var actions := []
+# Bundled entries are independent of the user's files, even for identical names.
+func archive_names() -> Array:
+	var names := ["我认为","我爱你",Valley.TITLE,Relay.TITLE]
 	for i in LEVELS.size():
-		names.append("%02d" % (i+1))
-		actions.append(load_level.bind(i+1,false,i==0))
-	ui.menu(names,actions)
-	ui.add_button(Valley.TITLE,play_valley,335)
-	ui.buttons[-1].position.x = 1270
-	ui.add_button(Relay.TITLE,play_relay,485)
-	ui.buttons[-1].position.x = 1270
-	ui.add_button("返回主线",select_level,635)
-	ui.buttons[-1].position.x = 1270
-	if lan.is_host():
-		ui.note("已连接 · 你是小粉　请选择关卡",2,28)
+		names.append("旧版 %02d　%s" % [i+1,Campaign.LEGACY_NAMES[i]])
+	return names
+
+func play_archive(index:int):
+	match index:
+		0,1: load_chapter(index+7)
+		2: play_valley()
+		3: play_relay()
+		_: load_level(index-3)
 
 func pause_game():
 	stats.flush()
@@ -420,7 +416,7 @@ func pause_game():
 		names.append("返回编辑器")
 		actions.append(editor.enter)
 	else:
-		if level==0 and chapter==0 and not lan.active():
+		if chapter==0 and not lan.active():
 			names.append("自制地图")
 			actions.append(editor.browse)
 		names.append("离开房间" if lan.active() else "回到标题")
@@ -475,8 +471,8 @@ func collect(mask: int):
 	crystals = mask
 
 func draw_retry():
-	if counter_time>0 and mode==Mode.PLAY:
-		retry_meter.draw_string(ui.font,Vector2(48,70),count_text(),HORIZONTAL_ALIGNMENT_LEFT,-1,34,Color("594322",minf(1,counter_time*3)))
+	if mode==Mode.PLAY:
+		art.effects.hud(self,retry_meter)
 	if retry_elapsed<0.12 or mode!=Mode.PLAY: return
 	var label := prefs.caption("restart")+"  重试　%.1f s" % (RETRY_TIME-retry_elapsed)
 	retry_meter.draw_rect(Rect2(808,960,304,80),Color("252d43dd"))
@@ -501,10 +497,11 @@ func play_relay():
 func play_valley():
 	start_custom(Valley.build(),Valley.SIZE,"valley",true)
 
-func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",featured := false,floating := 0,bg := "",opening_narration := {}):
+func start_custom(items: Array,extent := Maps.DEFAULT_SIZE,scenery := "",featured := false,floating := 0,bg := "",opening_narration := {},display_name := ""):
 	custom = Maps.build(items,extent,scenery,floating,bg)
 	custom.narration = opening_narration.duplicate(true)
 	custom.featured = featured
+	custom.display_name = display_name
 	load_level(0)
 
 func load_level(n: int,death := false,story := false):
@@ -515,7 +512,6 @@ func load_level(n: int,death := false,story := false):
 	collapsing.clear()
 	distance_boards.clear()
 	dying = false
-	opening.hide()
 	if not death or n!=0:
 		checkpoint = Vector2.ZERO
 		crystals = 0
@@ -543,6 +539,21 @@ func load_level(n: int,death := false,story := false):
 	intro = 0
 	fade = 0
 	ui.begin()
+	var start: Array = data.spawn if checkpoint==Vector2.ZERO else [checkpoint+Vector2(40,0),checkpoint-Vector2(40,0)]
+	spawn_world(start)
+	stage_name = "自制地图"
+	if chapter>0: stage_name = Campaign.NAMES[chapter-1]
+	elif n>0: stage_name = Campaign.LEGACY_NAMES[n-1]
+	elif data.get("featured",false): stage_name = Valley.TITLE if data.theme=="valley" else Relay.TITLE
+	elif not data.get("display_name","").is_empty(): stage_name = data.display_name.left(20)
+	elif data.theme.begins_with("story"): stage_name = Campaign.NAMES[int(data.theme.trim_prefix("story"))-1]
+	entrance = 0 if death else 2.65
+	soundtrack.reset_scene()
+	follow()
+	lan.start_round(n)
+	if checkpoint==Vector2.ZERO: narration.begin(data.get("narration",{}))
+
+func spawn_world(start:Array):
 	spring_timers.resize(data.get("springs",[]).size())
 	spring_timers.fill(0.0)
 	art.reset()
@@ -553,17 +564,12 @@ func load_level(n: int,death := false,story := false):
 	for p in data.land:
 		world_width = maxf(world_width,p[1])
 		make_land(p)
-	var start: Array = data.spawn if checkpoint==Vector2.ZERO else [checkpoint+Vector2(40,0),checkpoint-Vector2(40,0)]
 	actors = [Player.new("blue",BLUE,start[0]),Player.new("pink",PINK,start[1])]
 	for a in actors:
 		a.tuning = self
 		a.energy = seconds
 		world.add_child(a)
 	cargo.setup(self)
-	soundtrack.reset_scene()
-	follow()
-	lan.start_round(n)
-	if checkpoint==Vector2.ZERO: narration.begin(data.get("narration",{}))
 
 func make_land(p: Array) -> StaticBody2D:
 	var floor_body := StaticBody2D.new()
@@ -631,6 +637,9 @@ func transition(target: int,fallen := 0):
 		if chat.active_id=="c06_together" or chat.waiting.any(func(scene): return scene.id=="c06_together"):
 			return
 	if target!=level:
+		if chapter==Campaign.COUNT and not editor.testing:
+			prefs.unlock()
+			lan.unlock_partner()
 		achievements.finish()
 		stats.finish()
 		if not editor.testing:
@@ -646,18 +655,12 @@ func transition(target: int,fallen := 0):
 		achievements.failed = true
 		for a in actors: a.hide()
 		art.queue_redraw()
-	if chapter and target==1 and not album.completed.has(chapter): album.completed.append(chapter)
-	if level!=0 and target==level+1 and not album.completed.has(level):
-		album.completed.append(level)
 	mode = Mode.FADE
 	destination = target
 	fade = 0
 
 func _physics_process(dt):
 	lan.tick(dt)
-	if mode==Mode.OPENING:
-		opening.tick(dt)
-		return
 	if prefs.visible or prefs.block_tick:
 		prefs.block_tick = false
 		return
@@ -666,16 +669,14 @@ func _physics_process(dt):
 		if Input.is_action_just_pressed("pause_game"): editor.cancel()
 		return
 	if mode==Mode.RESULT: return
-	if mode==Mode.CHOICE:
-		album.tick()
-		return
 	if lan.is_guest() and mode in [Mode.PLAY,Mode.PAUSE,Mode.FADE]:
 		lan.guest_controls(dt)
 		return
 	if lan.loading:
 		return
-	if mode==Mode.TITLE and Input.is_key_pressed(KEY_L):
-		lobby()
+	if mode==Mode.TITLE:
+		if demo.menu and Input.is_key_pressed(KEY_L): lobby()
+		else: demo.tick(self,dt)
 		return
 	if Input.is_action_just_pressed("pause_game"):
 		match mode:
@@ -697,7 +698,7 @@ func _physics_process(dt):
 		return
 	for n in range(1,LEVELS.size()+1):
 		if level!=0 and Input.is_action_just_pressed("level_" + str(n)):
-			load_level(n,false,n==1 and level!=1)
+			load_level(n)
 			return
 	stats.tick(dt)
 	actors[0].keys = lan.take_input() if lan.is_host() else Player.read_keys("blue")
@@ -889,6 +890,7 @@ func lift(dt):
 		low.arm = Vector2.ZERO
 		stats.event("rescues",helper)
 		audio.event("lift",helper)
+		achievements.event("lift",helper)
 		helper = -1
 
 # Saved maps keep stable preset IDs even when a designer retunes launch speeds.
@@ -1044,6 +1046,7 @@ func update_links(dt):
 				rope_length = move_toward(rope_length,minf(min_rope,original_rope) if pull else original_rope,reel_speed*dt)
 				stats.reel(1-i,pull and rope_length<before_reel-0.001,dt)
 				if pull and rope_length<before_reel-0.001: audio.event("reel",1-i)
+				if pull and rope_length<before_reel-0.001: achievements.event("reel",1-i)
 			store_rope(i)
 		elif actors[i].using(Player.HOOK) and can_hook(i):
 			var pin := Vector2.ZERO if partner_hook(i) else socket(i)
@@ -1158,6 +1161,7 @@ func hold_hands():
 			stats.event("hands",i)
 			achievements.event("grasp",i)
 			audio.event("grasp",i)
+			achievements.event("held",i)
 			low.velocity = Vector2.ZERO
 			low.momentum = false
 			low.launched = false
@@ -1207,26 +1211,18 @@ func swing(dt: float):
 
 
 func advance_after_clear(target: int):
-	if level==0 and target==1:
-		if chapter:
-			if chapter<8: load_chapter(chapter+1)
-			else:
-				settlement.reset_journey()
-				album.finish()
-		elif editor.testing: editor.enter("试玩成功　·　已返回编辑器")
-		else:
-			settlement.reset_journey()
-			lan.return_to_maps()
-			if data.get("featured",false):
-				world.hide()
-				art.hide()
-				ui.veil.color.a = 0
-				legacy_select()
-			else: editor.browse()
-	elif target > LEVELS.size():
-		settlement.reset_journey()
-		album.finish()
-		ui.panel.modulate.a = 0
-		ui.panel.create_tween().tween_property(ui.panel,"modulate:a",1.0,0.45)
+	if target==level:
+		load_level(level,true)
+	elif editor.testing:
+		editor.enter("试玩成功　·　已返回编辑器")
+	elif chapter>0 and chapter<Campaign.COUNT:
+		load_chapter(chapter+1)
 	else:
-		load_level(target,level==0 and target==0)
+		settlement.reset_journey()
+		lan.return_to_maps()
+		if chapter==0:
+			editor.browse()
+		elif lan.is_host():
+			select_level()
+		else:
+			title()

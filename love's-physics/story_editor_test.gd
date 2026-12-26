@@ -50,6 +50,7 @@ func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await frames(4)
 	game = current_scene
+	game.title()
 	ed = game.editor
 	await click(find_button(game.ui,"地图编辑器"))
 	await click(find_button(ed,"主线地图"))
@@ -65,13 +66,13 @@ func run():
 	game.story_changes.clear()
 	check(game.story_changes.load(game.story_path)==OK,"load applied map")
 	game.load_chapter(3)
-	check(game.chapter==3 and game.data.bg=="efe8df" and game.data.anchors.size()==3,"main uses edited map")
+	check(game.chapter==3 and game.data.bg=="efe8df" and game.data.anchors.size()==9,"main uses edited map")
 	ed.enter()
 	await click(find_button(ed,"主线地图"))
 	await click(find_button(ed,"恢复原版 03"))
 	await click(find_button(ed,"确认"))
 	check(game.chapter_data(3).bg==game.Campaign.PAPER[2] and ed.bg=="efe8df","restore retains work")
-	for i in range(1,9):
+	for i in range(1,7):
 		ed.load_story(i)
 		var source = Maps.encode(ed.items,ed.extent,ed.scenery,ed.floating,ed.bg)
 		var doc = Maps.decode(source)
@@ -79,8 +80,11 @@ func run():
 		if doc.has("error"): continue
 		var result = Maps.build(doc.items,doc.extent,doc.theme,doc.floating,doc.bg)
 		var original = game.Campaign.build(i)
-		for key in ["gems","anchors","lessons","spawn","goal","land","springs","spikes"]:
-			check(result[key]==original[key],"same "+str(i)+" "+key)
+		var normalized = Maps.decode(Maps.encode(original.items,original.extent,original.theme,original.floating,original.bg))
+		check(doc.items==normalized.items,"editor roundtrip "+str(i))
+		original = Maps.build(normalized.items,normalized.extent,normalized.theme,normalized.floating,normalized.bg)
+		for key in ["gems","anchors","lessons","spawn","goal","goals","land","springs","spikes","objects","zones"]:
+			check(result.get(key)==original.get(key),"same "+str(i)+" "+key)
 		ed.play()
 		await frames(5)
 		check(game.mode==game.Mode.PLAY and game.chapter==0 and game.data.gems==original.gems,"independent preview")
@@ -166,5 +170,8 @@ func run():
 		print("MATERIAL COLORS ",counts)
 		check(counts[0]>1 and counts[1]>1 and counts[2]==1,"flat endpoint")
 	await frames(12)
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	print("FAILURES ",failed)
 	quit(failed)
