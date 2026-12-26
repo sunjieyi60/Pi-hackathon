@@ -9,7 +9,7 @@ func _ready():
 	hide()
 
 func overlap(side: int) -> bool:
-	var panel := Rect2(24 if side==0 else 1672,TOP,224,295)
+	var panel := Rect2(24 if side==0 else 1672,TOP,224,355)
 	for actor in game.actors:
 		var feet: Vector2 = actor.get_global_transform_with_canvas().origin
 		if panel.intersects(Rect2(feet-Vector2(60,165),Vector2(120,185))): return true
@@ -35,5 +35,8 @@ func _draw():
 			if i==0: key = prefs.caption(prefs.action(side,0))+"  "+key
 			draw_string(font,at,ROWS[i],HORIZONTAL_ALIGNMENT_LEFT,110,18,Color(Color("465269"),alpha))
 			draw_string(font,at+Vector2(108,0),key,HORIZONTAL_ALIGNMENT_RIGHT,116,19,Color(ink,alpha))
+		var carry: String = prefs.caption(prefs.action(side,3))+" + "+prefs.hook(side)+" 举放"
+		draw_string(font,base+Vector2(0,270),carry,HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(ink,alpha))
+		draw_string(font,base+Vector2(0,295),prefs.hook(side)+" 投掷 · 方向可控",HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(ink,alpha))
 		var common: String = prefs.caption("restart")+" 重试 2s   "+prefs.caption("pause_game")+" 暂停"
-		draw_string(font,base+Vector2(0,272),common,HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(Color("657085"),alpha))
+		draw_string(font,base+Vector2(0,324),common,HORIZONTAL_ALIGNMENT_LEFT,224,17,Color(Color("657085"),alpha))

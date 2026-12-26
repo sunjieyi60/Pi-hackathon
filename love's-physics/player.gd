@@ -28,19 +28,33 @@ var keys := 0
 var jump_age := -1.0
 var boost_axis := Vector2.ZERO
 var boost_auto := false
+var boost_force := Vector2.ZERO
+var boost_auto_force := 0.0
+var rule_scales := {}
 var terrain_mask := 1
 
+# CharacterBody2D keeps slide contacts internally. A restored snapshot must
+# use its own contact until the next real slide replaces that cached result.
+var restored_floor := -1
+
+func grounded_now() -> bool:
+	return restored_floor>0 if restored_floor>=0 else is_on_floor()
+
+func slide_step():
+	restored_floor = -1
+	move_and_slide()
+
 func accelerate(dt: float):
-	var direction := boost_axis
+	var force := boost_force
 	if boost_auto:
 		var motion := velocity
-		if is_on_floor() and motion.y>0: motion.y = 0
-		direction += motion.normalized()
-	if direction.is_zero_approx(): return
-	direction = direction.normalized()
+		if grounded_now() and motion.y>0: motion.y = 0
+		force += motion.normalized()*boost_auto_force
+	if force.is_zero_approx(): return
+	var direction := force.normalized()
 	# Limit only the added component. A spring or wave can be faster.
 	var room := maxf(0,tuning.boost_limit-velocity.dot(direction))
-	velocity += direction*minf(room,tuning.boost_accel*dt)
+	velocity += direction*minf(room,force.length()*dt)
 	if absf(direction.x)>0.001: momentum = true
 
 func trim_jump(dt: float):
@@ -120,6 +134,9 @@ func can_stand() -> bool:
 
 func update_lock(dt: float, seconds: float, refill: float, allow: bool):
 	var was_fixed := remaining>0
+	if duration>0 and not is_equal_approx(duration,seconds):
+		energy *= seconds/duration
+		remaining *= seconds/duration
 	duration = seconds
 	if allow and using(LOCK):
 		if remaining>0:
@@ -153,11 +170,11 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 	if remaining > 0:
 		return
 	supported = on_head(other)
-	var grounded := (is_on_floor() or supported) and not launched
+	var grounded := (grounded_now() or supported) and not launched
 	var pressed := using(JUMP)
 	jump_request = tuning.head_buffer if pressed else maxf(0,jump_request-dt)
 	head_window = maxf(0,head_window-dt)
-	if launched or (is_on_floor() and not supported and head_window<=0):
+	if launched or (grounded_now() and not supported and head_window<=0):
 		clear_head_jump()
 	var head_jump := jump_request>0 and (supported or head_window>0)
 	var loaded: bool = other.on_head(self) and other.velocity.y>=0
@@ -205,9 +222,9 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 		else:
 			collision_mask = terrain_mask
 	var old_y := position.y
-	move_and_slide()
+	slide_step()
 	collision_mask = terrain_mask | 2
-	if is_on_floor() and momentum and boost_axis.x==0 and not boost_auto:
+	if grounded_now() and momentum and boost_axis.x==0 and not boost_auto:
 		velocity.x = move_toward(velocity.x,axis*speed,dt*tuning.land_brake)
 		momentum = not is_equal_approx(velocity.x,axis*speed)
 	# Only the overhang of the frozen platform needs a one-way contact.
@@ -220,7 +237,7 @@ func walk(dt: float, other, speed: float, slow: float, gravity: float, jump: flo
 func record_support(other):
 	supported = on_head(other)
 	# The falling support may already have moved away within this tick.
-	if not supported and is_on_floor():
+	if not supported and grounded_now():
 		for i in get_slide_collision_count():
 			var hit_info := get_slide_collision(i)
 			if hit_info.get_normal().y < -0.9:
@@ -263,7 +280,7 @@ var last_fall_speed := 0.0
 
 func animate(dt):
 	clock += dt
-	var flying := not (is_on_floor() or supported or remaining>0)
+	var flying := not (grounded_now() or supported or remaining>0)
 	if airborne and not flying and remaining<=0:
 		squash = 12
 		tuning.achievements.event("land",0 if prefix=="blue" else 1)
@@ -319,11 +336,13 @@ func _draw():
 
 # Guest renders authoritative poses without running a second physics simulation.
 func pose_packet() -> Array:
+	var floor_kind := 2 if tuning.terrain_floor(self) else int(grounded_now())
 	return [position, velocity, facing, crouched, remaining, duration, energy,
-		wave_age, wave_timer, supported, arm, pose, squash, airborne, stride, clock]
+		wave_age, wave_timer, supported, arm, pose, squash, airborne, stride, clock,
+		jump_age, jump_request, head_window, launched, momentum, floor_kind, keys & HELD]
 
-func display_pose(packet: Array, weight: float):
-	position = position.lerp(packet[0],weight)
+func restore_pose(packet: Array):
+	position = packet[0]
 	velocity = packet[1]
 	facing = packet[2]
 	set_crouch(packet[3])
@@ -333,10 +352,17 @@ func display_pose(packet: Array, weight: float):
 	wave_age = packet[7]
 	wave_timer = packet[8]
 	supported = packet[9]
-	arm = arm.lerp(packet[10],weight) if packet[10]!=Vector2.ZERO else Vector2.ZERO
+	arm = packet[10]
 	pose = packet[11]
 	squash = packet[12]
 	airborne = packet[13]
 	stride = packet[14]
 	clock = packet[15]
+	jump_age = packet[16]
+	jump_request = packet[17]
+	head_window = packet[18]
+	launched = packet[19]
+	momentum = packet[20]
+	restored_floor = packet[21]
+	keys = packet[22]
 	queue_redraw()

@@ -6,15 +6,28 @@ const COLORS := {"boost":"168774","no_pink":"da335e","no_blue":"2261cb","pink_sk
 static func body(a) -> Rect2:
 	return Rect2(a.position-Vector2(32,a.height),Vector2(64,a.height))
 
+static func value(a,key: String,base: float) -> float:
+	return base*float(a.rule_scales.get(key,100.0))/100.0
+
 static func before(game,i: int,_dt: float):
 	var a = game.actors[i]
+	a.rule_scales.clear()
+	a.boost_force = Vector2.ZERO
+	a.boost_auto_force = 0.0
 	a.boost_axis = Vector2.ZERO
 	a.boost_auto = false
 	for t in game.data.get("zones",[]):
 		if not Maps.bounds(t).intersects(body(a)): continue
-		if t.kind=="boost":
-			if t.has("rotation"): a.boost_axis += Maps.normal(t)
-			else: a.boost_auto = true
+		if t.kind=="rules" and t.get("target",-1) in [-1,i]:
+			a.rule_scales.merge(t.get("rules",{}),true)
+		if t.kind=="boost" and (int(t.get("targets",7)) & (1<<i))!=0:
+			var force: float = t.get("acceleration",game.boost_accel)
+			if t.has("rotation"):
+				a.boost_force += Maps.normal(t)*force
+				a.boost_axis += Maps.normal(t)
+			else:
+				a.boost_auto = true
+				a.boost_auto_force += force
 		if t.kind==("pink_skill" if i==0 else "blue_skill"):
 			game.chat.restricted |= 1<<i
 			if game.chat.restricted==3: game.chat.request("restricted_both",i)
@@ -54,11 +67,11 @@ static func tile(key: String,w: int,h: int,svg: String) -> Texture2D:
 		textures[key] = ImageTexture.create_from_image(img)
 	return textures[key]
 
-static func motif(kind: String,angle: int) -> Texture2D:
+static func motif(kind: String,angle: float) -> Texture2D:
 	if kind=="boost":
 		if angle<0:
 			return tile("flow",48,48,'<path d="M24 3l8 9h-5v7h-6v-7h-5zM45 24l-9 8v-5h-7v-6h7v-5zM24 45l-8-9h5v-7h6v7h5zM3 24l9-8v5h7v6h-7v5z"/>')
-		return tile("jet"+str(angle),48,48,'<g transform="rotate(%d 24 24)"><path d="M7 21L24 5l17 16v9L24 15 7 30z"/><path opacity=".55" d="M7 36l17-16 17 16v8L24 29 7 44z"/></g>' % angle)
+		return tile("jet"+str(angle),48,48,'<g transform="rotate(%s 24 24)"><path d="M7 21L24 5l17 16v9L24 15 7 30z"/><path opacity=".55" d="M7 36l17-16 17 16v8L24 29 7 44z"/></g>' % angle)
 	if kind.begins_with("no_"):
 		var cross := '<path d="M-8-12L0-4 8-12 12-8 4 0 12 8 8 12 0 4-8 12-12 8-4 0-12-8Z"/>'
 		return tile("danger",72,60,'<g transform="translate(18 15)">'+cross+'</g><g transform="translate(54 45)">'+cross+'</g><path opacity=".55" d="M52 13h4v4h-4zM16 43h4v4h-4z"/>')
@@ -78,7 +91,14 @@ static func flag(c: CanvasItem,foot: Vector2,lit: bool):
 		var checks := tile("finish",20,20,'<path d="M0 0h10v10H0zM10 10h10v10H10z"/>')
 		c.draw_texture_rect(checks,Rect2(foot+Vector2(8,-103),Vector2(50,40)),true,Color("fff5d9"))
 
-static func draw(c: CanvasItem,t: Dictionary,font: Font,active := Vector2.ZERO,neutral := false):
+static func draw(c: CanvasItem,t: Dictionary,font: Font,active := Vector2.ZERO,neutral := false,editing := false):
+	if t.kind=="rules":
+		if editing:
+			var area := Maps.bounds(t)
+			c.draw_rect(area,Color(0.55,0.35,0.8,0.12))
+			c.draw_rect(area,Color("8864ac"),false,3)
+			c.draw_string(font,area.position+Vector2(8,30),"规则区域 · "+["小蓝","小粉","双方"][posmod(t.get("target",-1),3)],HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("684889"))
+		return
 	if t.kind=="checkpoint":
 		var foot := Vector2(t.x,t.y)
 		flag(c,foot,active==foot)
@@ -88,7 +108,7 @@ static func draw(c: CanvasItem,t: Dictionary,font: Font,active := Vector2.ZERO,n
 	if neutral and not t.kind=="boost": color = Color("995213" if t.kind.contains("pink") else "28594c")
 	var deadly: bool = t.kind.begins_with("no_")
 	var boost: bool = t.kind=="boost"
-	var angle: int = t.get("rotation",-1)
+	var angle: float = t.get("rotation",-1)
 	var pattern := motif(t.kind,angle)
 	var edge := color.darkened(0.14)
 	c.draw_rect(r,Color(color,0.16 if deadly else 0.14 if boost else 0.085))

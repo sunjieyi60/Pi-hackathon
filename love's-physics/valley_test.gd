@@ -102,11 +102,11 @@ func run():
 	await shot("choose")
 	await click(find_button(game.ui,"风信山谷"))
 	await frames(42)
-	check(game.soundtrack.players[0].playing,"music")
+	check(game.soundtrack.track=="gentle" and game.soundtrack.players[game.soundtrack.active].playing,"music")
 	await shot("valley")
 	game.pause_game()
 	await frames(3)
-	check(game.soundtrack.players[0].stream_paused,"music pause")
+	check(game.soundtrack.players[game.soundtrack.active].stream_paused,"music pause")
 	game.resume()
 	await frames(4)
 	await walk(0,1110)
@@ -136,12 +136,15 @@ func run():
 	await walk(0,10480)
 	await walk(1,10330)
 	await frames(50)
-	check(game.mode==game.Mode.SELECT and not game.soundtrack.players[0].playing,"complete valley")
+	check(game.mode==game.Mode.SELECT and game.soundtrack.track=="title","complete valley")
 	# Allow the audio mixer to retire the last effect before an accelerated test exits.
 	await create_timer(0.25,true,false,true).timeout
 	if DisplayServer.get_name()=="headless": OS.delay_msec(160)
 	await frames(3)
 	print("FAILURES ",failed)
+	game.soundtrack.shutdown()
+	OS.delay_msec(180)
+	await process_frame
 	quit(failed)
 
 func action(i,suffix):

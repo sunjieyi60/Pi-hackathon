@@ -12,6 +12,10 @@ var full_hold := 0.25
 var hurt_inset := 7.0
 var boost_accel := 3600.0
 var boost_limit := 900.0
+var carry_reach := 110.0
+var throw_speed := 780.0
+var throw_inherit := 0.35
+var object_brake := 1200.0
 const Campaign = preload("res://campaign.gd")
 var chapter := 0
 var story_changes := ConfigFile.new()
@@ -118,6 +122,7 @@ var chat := preload("res://story_chat.gd").new()
 var stats := preload("res://coop_stats.gd").new()
 var achievements := preload("res://achievements.gd").new()
 var album := preload("res://album.gd").new()
+var cargo := preload("res://carry_objects.gd").new()
 var lan := preload("res://lan.gd").new()
 var mode := Mode.TITLE
 var level := 0
@@ -160,10 +165,11 @@ var tips := preload("res://key_tips.gd").new()
 const Relay = preload("res://relay.gd")
 const Zones = preload("res://zones.gd")
 const Valley = preload("res://valley.gd")
-var audio := preload("res://game_audio.gd").new()
-var soundtrack := preload("res://valley_audio.gd").new()
+var audio := preload("res://coop_audio.gd").new()
+var soundtrack := preload("res://game_audio.gd").new()
 
 func _ready():
+	get_tree().set_auto_accept_quit(false)
 	if not get_tree().has_meta("test_input") and FileAccess.file_exists(story_path):
 		if story_changes.load(story_path)!=OK: push_warning("读取本机主线修改失败，已使用内置关卡")
 	audio.name = "SoundEffects"
@@ -174,6 +180,7 @@ func _ready():
 	chime.stream = preload("res://assets/audio/glass_002.ogg")
 	chime.bus = &"SFX"
 	chime.volume_db = -6
+	chime.bus = "SFX"
 	add_child(chime)
 	add_child(art)
 	add_child(ui)
@@ -199,6 +206,20 @@ func _ready():
 	add_child(settlement)
 	title()
 
+var quitting := false
+
+func quit_game():
+	if quitting: return
+	quitting = true
+	for button in ui.buttons: button.disabled = true
+	soundtrack.shutdown()
+	# Let the audio mixer release playback resources before closing the tree.
+	await get_tree().create_timer(0.2,true,false,true).timeout
+	get_tree().quit()
+
+func _notification(what: int):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST: quit_game()
+
 func _exit_tree():
 	stats.save()
 	chime.stop()
@@ -217,11 +238,40 @@ func _input(event):
 		show_keys = not show_keys
 		get_viewport().set_input_as_handled()
 
+var rule_readouts: Array[Label] = []
+
+func update_rule_readouts():
+	if rule_readouts.is_empty():
+		for i in 2:
+			var note := Label.new()
+			note.position = Vector2(24 if i==1 else 1530,58)
+			note.size = Vector2(366,0)
+			note.add_theme_font_override("font",ui.font)
+			note.add_theme_font_size_override("font_size",23)
+			note.add_theme_color_override("font_color",PINK if i==1 else BLUE)
+			note.add_theme_color_override("font_outline_color",Color(0.08,0.08,0.12,0.8))
+			note.add_theme_constant_override("outline_size",3)
+			note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ui.add_child(note)
+			rule_readouts.append(note)
+	for i in 2:
+		var lines := PackedStringArray()
+		if mode==Mode.PLAY and actors.size()==2:
+			for key in Maps.RULES:
+				if not actors[i].rule_scales.has(key): continue
+				var percent: float = actors[i].rule_scales[key]
+				if not is_equal_approx(percent,100.0):
+					lines.append("%s %s%%" % [Maps.RULES[key],str(int(percent)) if percent==floorf(percent) else String.num(percent,2)])
+		rule_readouts[i].text = ("小粉" if i==1 else "小蓝")+"\n"+"\n".join(lines)
+		rule_readouts[i].visible = not lines.is_empty()
+
 func _process(dt):
+	update_rule_readouts()
 	tips.visible = mode==Mode.PLAY and show_keys
 	retry_meter.visible = mode==Mode.PLAY
 	if mode!=Mode.PLAY: return
 	art.wind += dt
+	cargo.update_feedback(dt)
 	if counter_time>0:
 		counter_time = maxf(0,counter_time-dt)
 		retry_meter.queue_redraw()
@@ -261,9 +311,9 @@ func title():
 	actors.clear()
 	art.hide()
 	if album.cards.has_section("runs") and not album.cards.get_section_keys("runs").is_empty():
-		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,get_tree().quit])
+		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,quit_game])
 	else:
-		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,get_tree().quit])
+		ui.menu(["开始","局域网双人","地图编辑器","设置","退出"],[select_level,lobby,editor.enter,prefs.open,quit_game])
 
 	ui.add_button("关卡成就",achievements.browse,955)
 	ui.buttons[-1].position.x = 520
@@ -472,7 +522,7 @@ func load_level(n: int,death := false,story := false):
 	if world:
 		world.free()
 	level = n
-	data = custom if n==0 else LEVELS[n-1]
+	data = (custom if n==0 else LEVELS[n-1]).duplicate(true)
 	chapter = data.get("chapter",0)
 	achievements.reset(death)
 	stats.begin()
@@ -495,40 +545,46 @@ func load_level(n: int,death := false,story := false):
 	world_width = data.extent.x if level==0 else 0
 	for p in data.land:
 		world_width = maxf(world_width,p[1])
-		var floor_body := StaticBody2D.new()
-		var team: int = p[7] if p.size()>7 else -1
-		floor_body.set_meta("team",team)
-		floor_body.collision_layer = 1 if team==-1 else 4<<team
-		floor_body.collision_mask = 0
-		var shape := CollisionShape2D.new()
-		shape.shape = RectangleShape2D.new()
-		var rect := Maps.collider(p)
-		shape.position = rect.get_center()
-		shape.shape.size = rect.size
-		if p.size()>4 and p[4]:
-			shape.one_way_collision = true
-			shape.one_way_collision_margin = 2
-			shape.rotation = deg_to_rad(p[5])
-			if p[5] in [90,270]: shape.shape.size = Vector2(rect.size.y,rect.size.x)
-		floor_body.add_child(shape)
-		world.add_child(floor_body)
-		if p.size()>12 and p[12]>0:
-			distance_boards.append({"body":floor_body,"rect":rect,"threshold":p[12],"disappear_far":p[14] if p.size()>14 else false,"active":false,"layer":floor_body.collision_layer})
-			floor_body.collision_layer = 0
-		if p.size()>10 and p[10]>0:
-			collapsing.append({"body":floor_body,"rect":rect,"delay":p[10],"restore":p[11],"time":-1.0,"down":false,"fall_age":0.0,"once":p[13] if p.size()>13 else false,"team":team})
+		make_land(p)
 	var start: Array = data.spawn if checkpoint==Vector2.ZERO else [checkpoint+Vector2(40,0),checkpoint-Vector2(40,0)]
 	actors = [Player.new("blue",BLUE,start[0]),Player.new("pink",PINK,start[1])]
 	for a in actors:
 		a.tuning = self
 		a.energy = seconds
 		world.add_child(a)
+	cargo.setup(self)
+	soundtrack.reset_scene()
 	follow()
 	if (chapter==1 or n==1) and story:
 		mode = Mode.OPENING
 		show_keys = false
 		opening.start()
 	lan.start_round(n)
+
+func make_land(p: Array) -> StaticBody2D:
+	var floor_body := StaticBody2D.new()
+	var team: int = p[7] if p.size()>7 else -1
+	floor_body.set_meta("team",team)
+	floor_body.collision_layer = 1 if team==-1 else 4<<team
+	floor_body.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	shape.shape = RectangleShape2D.new()
+	var rect := Maps.collider(p)
+	shape.position = rect.get_center()
+	shape.shape.size = rect.size
+	if p.size()>4 and p[4]:
+		shape.one_way_collision = true
+		shape.one_way_collision_margin = 2
+		shape.rotation = deg_to_rad(p[5])
+		if p[5] in [90,270]: shape.shape.size = Vector2(rect.size.y,rect.size.x)
+	floor_body.add_child(shape)
+	world.add_child(floor_body)
+	if p.size()>12 and p[12]>0:
+		distance_boards.append({"body":floor_body,"rect":rect,"threshold":p[12],"disappear_far":p[14] if p.size()>14 else false,"active":false,"layer":floor_body.collision_layer})
+		floor_body.collision_layer = 0
+	if p.size()>10 and p[10]>0:
+		collapsing.append({"body":floor_body,"rect":rect,"delay":p[10],"restore":p[11],"time":-1.0,"down":false,"fall_age":0.0,"once":p[13] if p.size()>13 else false,"team":team})
+	return floor_body
 
 func follow():
 	if level==0:
@@ -606,7 +662,7 @@ func _physics_process(dt):
 		album.tick()
 		return
 	if lan.is_guest() and mode in [Mode.PLAY,Mode.PAUSE,Mode.FADE]:
-		lan.guest_controls()
+		lan.guest_controls(dt)
 		return
 	if lan.loading:
 		return
@@ -639,50 +695,8 @@ func _physics_process(dt):
 	actors[0].keys = lan.take_input() if lan.is_host() else Player.read_keys("blue")
 	actors[1].keys = Player.read_network_keys() if lan.is_host() else Player.read_keys("pink")
 	intro += dt
-	for j in spring_timers.size():
-		spring_timers[j] = maxf(0.0,spring_timers[j]-dt)
 	ui.veil.color = Color(0,0,0,1-smoothstep(0,fade_seconds,intro))
-	update_collapse(dt)
-	update_distance_boards()
-	for i in 2:
-		var a = actors[i]
-		Zones.before(self,i,dt)
-		a.update_lock(dt,seconds,refill_seconds,helper<0)
-		a.wave_timer = maxf(0,a.wave_timer-dt)
-		a.wave_age += dt
-	if helper >= 0:
-		lift(dt)
-	else:
-		update_links(dt)
-		for i in 2:
-			if actors[i].using(Player.WAVE):
-				send_wave(i)
-		# Resolve the lower body first, independent of colour.
-		var lower := 0 if actors[0].position.y >= actors[1].position.y else 1
-		for i in [lower,1-lower]:
-			var a = actors[i]
-			if holder>=0:
-				continue
-			if not ropes[i].is_empty():
-				activate_rope(i)
-				swing(dt)
-				store_rope(i)
-				restore_rope_view()
-			else:
-				a.walk(dt,actors[1-i],speed,crouch_speed,gravity,jump,terminal)
-			a.position.x = clampf(a.position.x,32,world_width-32)
-			if a.position.y > (data.extent.y+85 if level==0 else 1165):
-				var fallen := 0
-				for j in 2:
-					if actors[j].position.y>(data.extent.y+85 if level==0 else 1165): fallen |= 1<<j
-				transition(level,fallen)
-				return
-			if not spring_timers.is_empty():
-				spring(i)
-		if holder<0 and swinger<0:
-			try_reach()
-		if helper<0:
-			hold_hands()
+	if not step_motion(dt): return
 	if level==0:
 		var hit_spike := 0
 		for i in 2:
@@ -729,6 +743,58 @@ func _physics_process(dt):
 		transition(level+1)
 	follow()
 
+# Guest replay shares the actual movement physics. Only the host advances
+# board state, death, collectibles, checkpoints and level transitions.
+func step_motion(dt: float,predicting := false) -> bool:
+	cargo.prepare_players()
+	for j in spring_timers.size():
+		spring_timers[j] = maxf(0.0,spring_timers[j]-dt)
+	if not predicting:
+		update_collapse(dt)
+		update_distance_boards()
+	for i in 2:
+		var a = actors[i]
+		Zones.before(self,i,dt)
+		a.update_lock(dt,Zones.value(a,"seconds",seconds),Zones.value(a,"refill_seconds",refill_seconds),helper<0)
+		a.wave_timer = maxf(0,a.wave_timer-dt)
+		a.wave_age += dt
+	cargo.interact()
+	if helper >= 0:
+		lift(dt)
+	else:
+		update_links(dt)
+		for i in 2:
+			if actors[i].using(Player.WAVE):
+				send_wave(i)
+		# Resolve the lower body first, independent of colour.
+		var lower := 0 if actors[0].position.y >= actors[1].position.y else 1
+		for i in [lower,1-lower]:
+			var a = actors[i]
+			if holder>=0:
+				continue
+			if not ropes[i].is_empty():
+				activate_rope(i)
+				swing(dt)
+				store_rope(i)
+				restore_rope_view()
+			else:
+				a.walk(dt,actors[1-i],Zones.value(a,"speed",speed),Zones.value(a,"speed",crouch_speed),Zones.value(a,"gravity",gravity),Zones.value(a,"jump",jump),terminal)
+			a.position.x = clampf(a.position.x,32,world_width-32)
+			if not predicting and a.position.y > (data.extent.y+85 if level==0 else 1165):
+				var fallen := 0
+				for j in 2:
+					if actors[j].position.y>(data.extent.y+85 if level==0 else 1165): fallen |= 1<<j
+				transition(level,fallen)
+				return false
+			if not spring_timers.is_empty():
+				spring(i)
+		if holder<0 and swinger<0:
+			try_reach()
+		if helper<0:
+			hold_hands()
+	cargo.tick(dt)
+	return true
+
 # Shared edge geometry. The passive gesture never changes collision or starts a lift.
 func wall_dot(x: float,top: float,side: float,team := -1) -> Vector2:
 	var target := top+reach_height
@@ -771,7 +837,7 @@ func try_reach():
 		var high = actors[i]
 		var low = actors[1-i]
 		high.arm = Vector2.ZERO
-		if not high.crouched or not high.is_on_floor(): continue
+		if not high.crouched or not high.grounded_now(): continue
 		var info := ledge(i)
 		if info.is_empty(): continue
 		var edge: float = info[0]
@@ -876,20 +942,21 @@ func send_wave(i: int):
 	var target = actors[1-i]
 	if source.wave_timer>0.00001 or holder>=0:
 		return
-	source.wave_timer = wave_cooldown
+	source.wave_timer = Zones.value(source,"wave_cooldown",wave_cooldown)
 	source.wave_age = 0
 	var offset: Vector2 = target.position-source.position+Vector2(0,(source.height-target.height)/2)
 	var distance := offset.length()
-	if distance>=wave_radius or target.remaining>0:
+	var radius := Zones.value(source,"wave_radius",wave_radius)
+	if distance>=radius or target.remaining>0:
 		return
-	var impulse := offset.normalized()*wave_force*(1.0-distance/wave_radius)
+	var impulse := offset.normalized()*Zones.value(source,"wave_force",wave_force)*(1.0-distance/radius)
 	if impulse.length()>0:
 		achievements.event("wave",i)
 		stats.event("waves",i)
 		audio.event("wave",i)
 	apply_impulse(target,impulse)
-	if source.remaining<=0 and recoil_ratio>0:
-		apply_impulse(source,-impulse*recoil_ratio)
+	if source.remaining<=0:
+		apply_impulse(source,-impulse*Zones.value(source,"recoil_ratio",recoil_ratio))
 
 func apply_impulse(target,impulse: Vector2):
 	target.velocity += impulse
@@ -917,7 +984,7 @@ func socket(i: int) -> Vector2:
 	return point
 
 func can_hook(i: int) -> bool:
-	return partner_hook(i) or socket(i)!=Vector2.ZERO
+	return cargo.held_by(i)==null and (partner_hook(i) or socket(i)!=Vector2.ZERO)
 
 func rope_end(i: int) -> Vector2:
 	return fixed_anchor if fixed_anchor!=Vector2.ZERO else actors[1-i].position
@@ -931,7 +998,7 @@ func detach(manual := false):
 	if manual and swinger>=0: achievements.event("release",swinger)
 	if swinger>=0: audio.event("release",swinger)
 	var a = actors[swinger]
-	a.momentum = not a.is_on_floor() and a.remaining<=0
+	a.momentum = not a.grounded_now() and a.remaining<=0
 	a.clear_head_jump()
 	swinger = -1
 	reset_rope()
@@ -982,6 +1049,7 @@ func update_links(dt):
 	resolve_swing_pair(dt)
 
 func terrain_floor(a) -> bool:
+	if a.restored_floor>=0: return a.restored_floor==2
 	if not a.is_on_floor(): return false
 	for j in a.get_slide_collision_count():
 		var hit = a.get_slide_collision(j)
@@ -1025,6 +1093,7 @@ func board_obstructed(board: Dictionary) -> bool:
 	query.shape = shape
 	query.transform = Transform2D(0,interior.get_center())
 	query.collision_mask = 15
+	if cargo.obstructed(interior): return true
 	var excluded: Array[RID] = [board.body.get_rid()]
 	for actor in actors: excluded.append(actor.get_rid())
 	query.exclude = excluded
@@ -1036,7 +1105,7 @@ func update_collapse(dt: float):
 		if tile.down:
 			tile.fall_age += dt
 			tile.time -= dt
-			var blocked := false
+			var blocked := cargo.obstructed(tile.rect.grow(2))
 			for a in actors:
 				if Zones.body(a).intersects(tile.rect.grow(2)): blocked = true
 			if tile.time<=0 and not blocked and not tile.once and tile.fall_age>=0.32:
@@ -1044,6 +1113,7 @@ func update_collapse(dt: float):
 				tile.time = -1.0
 				tile.body.process_mode = Node.PROCESS_MODE_INHERIT
 		else:
+			if tile.team==-1 and tile.time<0 and cargo.standing_on(tile.body): tile.time = tile.delay
 			for i in 2:
 				if tile.team not in [-1,i]: continue
 				var a = actors[i]
@@ -1094,6 +1164,9 @@ func swing(dt: float):
 	var a = actors[swinger]
 	var anchor: Vector2 = rope_end(swinger)
 	var axis: float = a.move_axis()
+	var speed := Zones.value(a,"speed",self.speed)
+	var gravity := Zones.value(a,"gravity",self.gravity)
+	var jump := Zones.value(a,"jump",self.jump)
 	var grounded: bool = terrain_floor(a)
 	if grounded:
 		a.velocity.x = axis*speed
@@ -1113,7 +1186,7 @@ func swing(dt: float):
 	if predicted.length()>rope_length:
 		var allowed := predicted.limit_length(rope_length)
 		a.velocity = (anchor+allowed-a.position)/dt
-	a.move_and_slide()
+	a.slide_step()
 	var radial: Vector2 = a.position-anchor
 	# Do not accumulate impossible shortening when a solid blocks the pull.
 	if radial.length()>rope_length:

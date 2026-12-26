@@ -1,0 +1,327 @@
+{
+  "bg": "f9e9ee",
+  "floating": 0,
+  "height": 2000,
+  "items": [
+    {
+      "kind": "blue_spawn",
+      "x": 370,
+      "y": 1380
+    },
+    {
+      "kind": "pink_spawn",
+      "x": 180,
+      "y": 1380
+    },
+    {
+      "color": -1,
+      "h": 620,
+      "kind": "block",
+      "paint": "f06691",
+      "w": 1140,
+      "x": 0,
+      "y": 1380
+    },
+    {
+      "color": -1,
+      "kind": "spike",
+      "paint": "f06691",
+      "x": 680,
+      "y": 1380
+    },
+    {
+      "color": 1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "4889f5",
+      "w": 268,
+      "x": 1312,
+      "y": 1272
+    },
+    {
+      "color": 0,
+      "h": 36,
+      "kind": "platform",
+      "paint": "f06691",
+      "w": 303,
+      "x": 1250,
+      "y": 1458
+    },
+    {
+      "color": 0,
+      "h": 36,
+      "kind": "platform",
+      "paint": "f06691",
+      "w": 278,
+      "x": 1802,
+      "y": 1340
+    },
+    {
+      "color": 1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "4889f5",
+      "w": 288,
+      "x": 1772,
+      "y": 1422
+    },
+    {
+      "color": -1,
+      "h": 620,
+      "kind": "block",
+      "paint": "4889f5",
+      "w": 820,
+      "x": 2230,
+      "y": 1380
+    },
+    {
+      "kind": "checkpoint",
+      "x": 2390,
+      "y": 1380
+    },
+    {
+      "h": 100,
+      "kind": "no_blue",
+      "rotation": 0,
+      "w": 340,
+      "x": 2600,
+      "y": 1280
+    },
+    {
+      "color": 0,
+      "h": 36,
+      "kind": "platform",
+      "paint": "4889f5",
+      "w": 600,
+      "x": 2470,
+      "y": 1238
+    },
+    {
+      "color": -1,
+      "h": 850,
+      "kind": "block",
+      "paint": "f06691",
+      "w": 810,
+      "x": 3050,
+      "y": 1150
+    },
+    {
+      "color": 1,
+      "kind": "spike",
+      "paint": "4889f5",
+      "x": 3490,
+      "y": 1150
+    },
+    {
+      "color": 0,
+      "h": 36,
+      "kind": "platform",
+      "paint": "f06691",
+      "w": 268,
+      "x": 4032,
+      "y": 1042
+    },
+    {
+      "color": 1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "4889f5",
+      "w": 303,
+      "x": 3970,
+      "y": 1228
+    },
+    {
+      "color": 1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "4889f5",
+      "w": 278,
+      "x": 4522,
+      "y": 1110
+    },
+    {
+      "color": 0,
+      "h": 36,
+      "kind": "platform",
+      "paint": "f06691",
+      "w": 288,
+      "x": 4492,
+      "y": 1192
+    },
+    {
+      "color": -1,
+      "h": 850,
+      "kind": "block",
+      "paint": "4889f5",
+      "w": 690,
+      "x": 4940,
+      "y": 1150
+    },
+    {
+      "kind": "checkpoint",
+      "x": 5130,
+      "y": 1150
+    },
+    {
+      "h": 600,
+      "kind": "blue_skill",
+      "rotation": 0,
+      "w": 290,
+      "x": 5340,
+      "y": 550
+    },
+    {
+      "color": -1,
+      "h": 1135,
+      "kind": "block",
+      "paint": "f06691",
+      "w": 330,
+      "x": 5630,
+      "y": 865
+    },
+    {
+      "color": -1,
+      "h": 1135,
+      "kind": "block",
+      "paint": "4889f5",
+      "w": 380,
+      "x": 6620,
+      "y": 865
+    },
+    {
+      "color": -1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "40374e",
+      "w": 220,
+      "x": 700,
+      "y": 1242
+    },
+    {
+      "color": -1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "40374e",
+      "w": 230,
+      "x": 395,
+      "y": 1132
+    },
+    {
+      "color": -1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "40374e",
+      "w": 220,
+      "x": 3520,
+      "y": 1012
+    },
+    {
+      "color": -1,
+      "h": 36,
+      "kind": "platform",
+      "paint": "40374e",
+      "w": 230,
+      "x": 3215,
+      "y": 902
+    },
+    {
+      "kind": "goal",
+      "x": 6880,
+      "y": 865
+    },
+    {
+      "kind": "gem",
+      "x": 510,
+      "y": 830
+    },
+    {
+      "kind": "gem",
+      "x": 3330,
+      "y": 600
+    },
+    {
+      "kind": "anchor",
+      "x": 6290,
+      "y": 553
+    },
+    {
+      "kind": "chat",
+      "x": 275,
+      "y": 1380,
+      "id": "c07_start",
+      "title": "开场",
+      "trigger": "point",
+      "scope": "near",
+      "radius": 260,
+      "who": 2,
+      "once": true,
+      "cooldown": 20.0,
+      "seconds": 2.4,
+      "lines": [
+        {
+          "speaker": 0,
+          "text": "颜色一样，也不一定能踩吧？"
+        },
+        {
+          "speaker": 1,
+          "text": "嗯，这回先看清楚。"
+        }
+      ]
+    },
+    {
+      "kind": "chat",
+      "x": 275,
+      "y": 1380,
+      "id": "c07_see",
+      "title": "我刚才以为你又在发呆。",
+      "trigger": "colored_both",
+      "scope": "map",
+      "radius": 300,
+      "who": -1,
+      "once": true,
+      "cooldown": 20.0,
+      "seconds": 2.4,
+      "lines": [
+        {
+          "speaker": 1,
+          "text": "我刚才以为你又在发呆。"
+        },
+        {
+          "speaker": 0,
+          "text": "我在找路！"
+        },
+        {
+          "speaker": 1,
+          "text": "好好，我等你。"
+        }
+      ]
+    },
+    {
+      "kind": "chat",
+      "x": 2390,
+      "y": 1380,
+      "id": "c07_ask",
+      "title": "会合后",
+      "trigger": "checkpoint",
+      "scope": "map",
+      "radius": 300,
+      "who": -1,
+      "once": true,
+      "cooldown": 20.0,
+      "seconds": 2.4,
+      "lines": [
+        {
+          "speaker": 0,
+          "text": "刚才那块，你看清了？"
+        },
+        {
+          "speaker": 1,
+          "text": "看清了，跟着我试试。"
+        }
+      ]
+    }
+  ],
+  "theme": "story7",
+  "version": 16,
+  "width": 7000
+}

@@ -1,19 +1,24 @@
 extends RefCounted
 
 const Chats = preload("res://chat_schema.gd")
-const VERSION := 16
+const VERSION := 18
 const EXTRAS := ["gem","anchor","lesson","chat"]
-const ZONES := ["boost","no_pink","no_blue","pink_skill","blue_skill"]
+const ZONES := ["boost","no_pink","no_blue","pink_skill","blue_skill","rules"]
 const PAINT := ["distance","collapse","block","platform","spring","spike","background"]
 const TARGETS := ["block","platform","spring","spike"]
 const LIMIT := 65536
 const DEFAULT_SIZE := Vector2(1920,1080)
 const MAX_SIDE := 65536
-const KINDS := ["block","blue_spawn","pink_spawn","goal","blue_goal","pink_goal","spring","spike","platform","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","checkpoint","gem","anchor","lesson","collapse","distance","chat"]
+const KINDS := ["block","blue_spawn","pink_spawn","goal","blue_goal","pink_goal","spring","spike","platform","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","checkpoint","gem","anchor","lesson","collapse","distance","chat","rules","object"]
 const ART := ["decor","background"]
 const TERRAIN := ["block","platform","collapse","distance"]
 const NORMALS := [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]
-const NAMES := ["砖块","小蓝起点","小粉起点","共同终点","小蓝终点","小粉终点","弹簧","尖刺","平台","装饰","背景","BOOST","NO PINK","NO BLUE","PINK SKILL","BLUE SKILL","检查点","水晶之心","场景锚点","教学提示","坍塌板","距离板","会话点"]
+const NAMES := ["砖块","小蓝起点","小粉起点","共同终点","小蓝终点","小粉终点","弹簧","尖刺","平台","装饰","背景","BOOST","NO PINK","NO BLUE","PINK SKILL","BLUE SKILL","检查点","水晶之心","场景锚点","教学提示","坍塌板","距离板","会话点","规则区域","组合物体"]
+const RULES := {
+ "wave_force":"奉献力度", "wave_radius":"奉献范围", "recoil_ratio":"奉献反作用",
+ "wave_cooldown":"奉献冷却", "speed":"移动速度", "jump":"跳跃初速度",
+ "gravity":"重力", "seconds":"坚定不移时长", "refill_seconds":"坚定不移恢复时间"
+}
 const POWERS := [1250,1390,1630]
 
 static func encode(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "") -> String:
@@ -22,20 +27,24 @@ static func encode(items: Array,extent := DEFAULT_SIZE,scenery := "",floating :=
 static func valid_paint(value) -> bool:
 	return value is String and (value=="" or (value.length()==6 and value.is_valid_hex_number(false) and Color.html_is_valid(value)))
 
+static func scalar(value,low: float,high: float) -> bool:
+	return (value is float or value is int) and is_finite(value) and value>=low and value<=high
+
 static func number(value) -> bool:
 	return (value is float or value is int) and is_finite(value) and absf(value)<=MAX_SIDE and value==floor(value)
 
 # Only plain, bounded geometry is accepted. A skin is an opaque catalog key.
-static func decode(source: String) -> Dictionary:
+static func decode(source: String,depth := 0) -> Dictionary:
 	var bad := {"error":"文件损坏、版本不支持或地图数据越界"}
+	if depth>4: return bad
 	if source.length()>LIMIT or source.to_utf8_buffer().size()>LIMIT: return bad
 	var doc = JSON.parse_string(source)
-	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,VERSION] or not doc.get("items") is Array: return bad
+	if not doc is Dictionary or not number(doc.get("version")) or int(doc.version) not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,VERSION] or not doc.get("items") is Array: return bad
 	if doc.items.size()>256: return bad
 	var extent := DEFAULT_SIZE
 	if doc.version>=2:
 		if not number(doc.get("width")) or not number(doc.get("height")): return bad
-		if doc.width<320 or doc.height<240: return bad
+		if doc.width<(320 if depth==0 else 20) or doc.height<(240 if depth==0 else 20): return bad
 		extent = Vector2(doc.width,doc.height)
 	var bg = doc.get("bg","")
 	if not valid_paint(bg): return bad
@@ -54,6 +63,40 @@ static func decode(source: String) -> Dictionary:
 			var conversation := Chats.decode(raw)
 			if conversation.is_empty(): return {"error":"会话配置无效：需要有效 ID、1–12 句对白与正确的触发设置"}
 			t.merge(conversation)
+		if t.kind=="object":
+			for key in ["w","h"]:
+				if not number(raw.get(key)) or raw[key]<20: return bad
+				t[key] = int(raw[key])
+			for key in ["gravity","passable","pickable"]:
+				var value = raw.get(key,key!="passable")
+				if not value is bool: return bad
+				t[key] = value
+			if not raw.get("parts") is Array or raw.parts.is_empty(): return bad
+			var nested := decode(encode(raw.parts,Vector2(t.w,t.h),"",7),depth+1)
+			if nested.has("error"): return bad
+			t.parts = nested.items
+			for part in t.parts:
+				if part.kind not in TERRAIN+ZONES+ART+["spring","spike","anchor","object"]: return bad
+		if t.kind=="rules":
+			var who = raw.get("target",-1)
+			if not number(who) or int(who) not in [-1,0,1]: return bad
+			t.target = int(who)
+			var rules = raw.get("rules",{})
+			if not rules is Dictionary: return bad
+			t.rules = {}
+			for key in rules:
+				if key not in RULES or not scalar(rules[key],0 if key in ["wave_force","recoil_ratio"] else 1,1000): return bad
+				t.rules[key] = float(rules[key])
+		if t.kind=="boost":
+			var targets = raw.get("targets",7)
+			if not number(targets) or int(targets)<0 or int(targets)>7: return bad
+			t.targets = int(targets)
+			if raw.has("acceleration"):
+				if not scalar(raw.acceleration,0,50000): return bad
+				t.acceleration = float(raw.acceleration)
+			if raw.has("rotation"):
+				if not scalar(raw.rotation,0,360): return bad
+				t.rotation = fposmod(float(raw.rotation),360)
 		if t.kind=="distance":
 			var threshold = raw.get("distance",500)
 			if not number(threshold) or threshold<1 or threshold>MAX_SIDE: return bad
@@ -109,7 +152,7 @@ static func decode(source: String) -> Dictionary:
 			if not number(raw.get("w")) or not number(raw.get("h")) or raw.w<20 or raw.h<20: return bad
 			t.w = int(raw.w)
 			t.h = int(raw.h)
-		if t.kind in ["platform","spring","spike","decor","background"] or (t.kind=="boost" and raw.has("rotation")):
+		if t.kind in ["platform","spring","spike","decor","background"]:
 			var angle = raw.get("rotation",0)
 			if not number(angle) or int(angle) not in [0,90,180,270]: return bad
 			if angle!=0 or t.kind=="boost": t.rotation = int(angle)
@@ -132,12 +175,13 @@ static func decode(source: String) -> Dictionary:
 	return {"items":items,"extent":extent,"theme":scenery,"floating":int(floating),"bg":bg}
 
 static func normal(t: Dictionary) -> Vector2:
+	if t.kind=="boost": return Vector2.UP.rotated(deg_to_rad(float(t.get("rotation",0))))
 	return NORMALS[int(t.get("rotation",0)/90.0)]
 
 static func occupied(t: Dictionary,items: Array) -> bool:
 	for old in items:
 		if old.kind=="chat" and t.kind=="chat": continue
-		if old.kind in EXTRAS or t.kind in EXTRAS or old.kind in ART or t.kind in ART or old.kind in ZONES or t.kind in ZONES:
+		if old.kind in EXTRAS or t.kind in EXTRAS or old.kind in ART or t.kind in ART or old.kind in ZONES or t.kind in ZONES or old.kind=="object" or t.kind=="object":
 			if old.kind==t.kind and bounds(old)==bounds(t): return true
 			continue
 		if t.kind in TERRAIN and old.kind in TERRAIN:
@@ -153,7 +197,7 @@ static func bounds(t: Dictionary) -> Rect2:
 	match t.kind:
 		"gem","anchor","lesson","chat": return Rect2(t.x-28,t.y-28,56,56)
 		"checkpoint": return Rect2(t.x-80,t.y-120,160,120)
-		"block","platform","collapse","distance","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill": return Rect2(t.x,t.y,t.w,t.h)
+		"block","platform","collapse","distance","decor","background","boost","no_pink","no_blue","pink_skill","blue_skill","rules","object": return Rect2(t.x,t.y,t.w,t.h)
 		"spring","spike":
 			var n := normal(t)
 			var height: float = t.get("h",36)
@@ -179,6 +223,7 @@ static func free_placement(kind: String,mask: int) -> bool:
 	return (flag & mask)!=0
 
 static func check(items: Array,floating := 0) -> String:
+	items = expanded(items)
 	var count := {}
 	var ground := []
 	var solid := []
@@ -236,9 +281,10 @@ static func check(items: Array,floating := 0) -> String:
 	return ""
 
 static func build(items: Array,extent := DEFAULT_SIZE,scenery := "",floating := 0,bg := "") -> Dictionary:
-	var data := {"chats":[],"gems":[],"anchors":[],"lessons":[],"strengths":{},"zones":[],"paints":{},"bg":bg,"floating":floating,"theme":scenery,"skins":{},"extent":extent,"land":[],"spawn":[Vector2.ZERO,Vector2.ZERO],"springs":[],"spikes":[],"items":items}
+	var data := {"chats":[],"objects":[],"gems":[],"anchors":[],"lessons":[],"strengths":{},"zones":[],"paints":{},"bg":bg,"floating":floating,"theme":scenery,"skins":{},"extent":extent,"land":[],"spawn":[Vector2.ZERO,Vector2.ZERO],"springs":[],"spikes":[],"items":items}
 	for t in items:
 		var pos := Vector2(t.x,t.y)
+		if t.kind=="object": data.objects.append(t)
 		if t.kind in ZONES or t.kind=="checkpoint": data.zones.append(t)
 		if t.has("skin") and t.has("flat") and t.kind not in TERRAIN and t.kind not in ART: data.strengths[pos]=t.flat
 		if t.kind=="chat": data.chats.append(t.duplicate(true))
@@ -286,3 +332,14 @@ static func hit(spike: Array,player: int,body: Rect2) -> bool:
 		var dx := maxf(0,absf(delta.dot(side)-(i-1)*24)-across)
 		if dx<12 and near<36-3*dx: return true
 	return false
+
+# Convert nested local part coordinates to world coordinates for validation.
+static func expanded(items: Array,offset := Vector2.ZERO) -> Array:
+	var result := []
+	for source in items:
+		var t: Dictionary = source.duplicate(true)
+		t.x += int(offset.x)
+		t.y += int(offset.y)
+		if t.kind=="object": result.append_array(expanded(t.parts,Vector2(t.x,t.y)))
+		else: result.append(t)
+	return result

@@ -238,6 +238,9 @@ func run():
 	await new_lessons()
 	await test_reel()
 	print("FAILURES ",bad)
+	game.soundtrack.shutdown()
+	OS.delay_msec(180)
+	await process_frame
 	quit(bad)
 
 func stack():
@@ -290,7 +293,7 @@ func test_head_timing():
 
 func test_spring_timing():
 	var pink = game.actors[1]
-	pink.position = Vector2(1004,840)
+	pink.position = Vector2(1023,840) # 36 px pad half-width + 32 px body half-width - 6 px inset
 	await frames(3)
 	check(game.spring_timers[0]==0,"outside smaller pad")
 	pink.position = Vector2(960,840)

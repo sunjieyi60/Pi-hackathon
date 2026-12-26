@@ -1,4 +1,5 @@
 extends Node2D
+const CarryFeedback = preload("res://carry_feedback.gd")
 
 @onready var game = get_parent()
 var paths := preload("res://spring_path.gd").new()
@@ -271,6 +272,7 @@ func _draw():
 				draw_arc(center+offset,4+12*t,0,TAU,18,Color(a.tint,1-t),3,true)
 		return
 	if game.mode==game.Mode.OPENING: return
+	CarryFeedback.draw(self,game.cargo,wind,view)
 	draw_guides()
 	for i in 2:
 		if game.ropes[i].is_empty(): continue

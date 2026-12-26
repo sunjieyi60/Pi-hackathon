@@ -15,12 +15,15 @@ var flat := 0
 var flat_slider := HSlider.new()
 var flat_label: Label
 var edit_lesson: Button
+var group_button: Button
 var selected_skin := ""
 var scenery := ""
 var bg := ""
 var brush := ""
 var zone_page := false
-var boost_angle := -1
+var boost_angle := -1.0
+var boost_acceleration := -1.0
+var boost_targets := 7
 const BOOST_ANGLES := [-1,0,90,180,270]
 var directions := []
 var direction_title: Label
@@ -42,7 +45,7 @@ var wind := 0.0
 var source_tiles := []
 var templates_dir := "user://templates"
 const COLORS := [Color("4389f9"),Color("ff648a"),Color("677182")]
-var tools := ["移动"] + Maps.NAMES.slice(0,8) + ["橡皮擦","平台","装饰","背景"] + Maps.NAMES.slice(11)
+var tools := ["移动"] + Maps.NAMES.slice(0,8) + ["橡皮擦","平台","装饰","背景"] + Maps.NAMES.slice(11,Maps.NAMES.size()-1)
 const SAMPLE := [
 	{"kind":"block","x":0,"y":840,"w":1920,"h":240},
 	{"kind":"blue_spawn","x":160,"y":840},{"kind":"pink_spawn","x":320,"y":840},
@@ -149,12 +152,12 @@ func _ready():
 		b.add_theme_font_size_override("font_size",21)
 		b.draw.connect(draw_swatch.bind(b,i))
 		swatches.append(b)
-	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12,13,14]
+	var slots := [0,2,4,5,6,8,9,7,10,1,3,11,12,2,4,5,6,7,8,10,11,9,12,13,16,14]
 	for i in tools.size():
 		var slot: int = slots[i]
-		var b := button(self,tools[i],1520+slot%2*184,144+floori(slot/2.0)*(46 if i>=13 else 52),176,select_tool.bind(i))
+		var b := button(self,tools[i],1520+slot%2*184,144+floori(slot/2.0)*46,176,select_tool.bind(i))
 		b.add_theme_font_size_override("font_size",23)
-		b.size.y = 46
+		b.size.y = 40
 		if i<13:
 			b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			b.draw.connect(tool_symbol.bind(b,i))
@@ -164,6 +167,9 @@ func _ready():
 			if i in [13,24]: b.size.x = 360
 			if i==18: b.text = "检查点"
 		buttons.append(b)
+	group_button = button(self,"组合物体",1704,466,176,group_selection)
+	group_button.size.y = 40
+	group_button.add_theme_font_size_override("font_size",22)
 	rotate_button = button(self,"旋转 ↑ (R)",1704,462,176,turn)
 	rotate_button.add_theme_font_size_override("font_size",23)
 	rotate_button.size.y = 46
@@ -207,10 +213,10 @@ func _ready():
 	apply.size.y = 54
 	properties.hide()
 	status = label(self,"",40,994,1830,24)
-	direction_title = label(self,"加速方向　·　R 切换",1520,528,360,24)
+	direction_title = label(self,"加速方向　·　R 切换",1520,558,360,24)
 	for i in BOOST_ANGLES.size():
-		var b := button(self,["跟随","↑","→","↓","←"][i],1520+(0 if i==0 else 96+(i-1)*68),574,88 if i==0 else 60,pick_direction.bind(BOOST_ANGLES[i]))
-		b.size.y = 54
+		var b := button(self,["跟随","↑","→","↓","←"][i],1520+(0 if i==0 else 96+(i-1)*68),588,88 if i==0 else 60,pick_direction.bind(BOOST_ANGLES[i]))
+		b.size.y = 38
 		directions.append(b)
 	zone_help.position = Vector2(34,144)
 	zone_help.size = Vector2(284,810)
@@ -325,11 +331,14 @@ func sync_inspector():
 		selection_title.text = "选中 · "+Maps.NAMES[Maps.KINDS.find(t.kind)]
 		for i in 4:
 			var key = ["x","y","w","h"][i]
-			coordinates[i].editable = t.has(key) or (t.kind in ["spring","spike"] and i>=2)
+			coordinates[i].editable = (t.has(key) and not (t.kind=="object" and i>=2)) or (t.kind in ["spring","spike"] and i>=2)
 			coordinates[i].visible = coordinates[i].editable
 			property_labels[i].visible = coordinates[i].editable
 			coordinates[i].text = str(t.get(key,(72 if i==2 else 36) if t.kind in ["spring","spike"] and i>=2 else "—"))
-		if t.kind=="boost": boost_angle = t.get("rotation",-1)
+		if t.kind=="boost":
+			boost_angle = t.get("rotation",-1)
+			boost_acceleration = t.get("acceleration",-1)
+			boost_targets = t.get("targets",7)
 		if t.kind in ["platform","spring","spike","decor","background"]: angle = t.get("rotation",0)
 		if t.kind in Maps.TERRAIN: target_tint = t.get("color",-1)
 		elif t.has("color"): tint = t.color
@@ -381,7 +390,7 @@ func apply_strength():
 		change_selected({"power":strength.text.to_int(),"fixed_power":true})
 	elif tool!=7: select_tool(7)
 
-func pick_direction(value: int):
+func pick_direction(value: float):
 	boost_angle = value
 	if tool==0 and selected_item().get("kind","")=="boost":
 		var next := items.duplicate(true)
@@ -491,8 +500,10 @@ func refresh():
 	palette.current.visible = not material
 	flat_slider.set_value_no_signal(flat)
 	flat_label.text = "纯色化 %d%%" % flat
-	edit_lesson.visible = kind in ["lesson","collapse","distance","chat"] and tool==0
-	edit_lesson.text = "距离阈值设置" if kind=="distance" else "坍塌时间设置" if kind=="collapse" else "编辑会话" if kind=="chat" else "编辑教学提示"
+	edit_lesson.visible = (kind in ["lesson","collapse","distance","rules","object","chat"] and tool==0) or kind=="boost"
+	edit_lesson.position.y = 632 if kind=="boost" else 590
+	edit_lesson.size.y = 42 if kind=="boost" else 58
+	edit_lesson.text = "物体属性 / 拆分" if kind=="object" else "BOOST 属性" if kind=="boost" else "区域规则设置" if kind=="rules" else "距离阈值设置" if kind=="distance" else "坍塌时间设置" if kind=="collapse" else "编辑会话" if kind=="chat" else "编辑教学提示"
 	var show_help := kind in Maps.EXTRAS or kind in Maps.ZONES or kind=="checkpoint" or (zone_page and kind=="")
 	direction_title.visible = kind=="boost"
 	for i in directions.size():
@@ -501,8 +512,10 @@ func refresh():
 	rotate_button.visible = not zone_page and not show_help
 	palette.visible = not show_help
 	zone_help.visible = show_help
-	for control in colors: control.visible = not show_help
-	for control in powers+[strength,power_label]: control.visible = not show_help and kind not in Maps.TERRAIN
+	group_button.visible = zone_page or selected.size()>1 or kind=="object"
+	group_button.disabled = selected.is_empty()
+	for control in colors: control.visible = kind in Maps.TARGETS+["collapse","distance"]
+	for control in powers+[strength,power_label]: control.visible = kind=="spring"
 	palette.refresh()
 	for b in swatches: b.queue_redraw()
 	for i in buttons.size(): highlight(buttons[i],tool==i)
@@ -527,6 +540,9 @@ func select_tool(i: int):
 	sync_inspector()
 	if i==24:
 		say("点击放置会话点：可以到达触发，也可以绑定牵手、挂绳、取水晶等交互。")
+		return
+	if i==25:
+		say("拖出规则区域，仅编辑器可见。移动工具选中后设置角色和参数百分比。")
 		return
 	if i==23:
 		say("拖出距离板，两人间距达到阈值后变为实体。选中后可设置距离。")
@@ -996,6 +1012,7 @@ func commit(next: Array,new_size := extent,new_bg := bg) -> bool:
 	if next.size()>256:
 		say("每张地图最多 256 个物件",true)
 		return false
+	if game.mode==game.Mode.EDITOR: game.soundtrack.emit("place")
 	history.append([items,extent,bg])
 	bg = new_bg
 	if history.size()>game.editor_history: history.pop_front()
@@ -1062,7 +1079,7 @@ func paste(duplicate_in_place := false):
 	if clipboard.is_empty(): return
 	var group := []
 	for t in clipboard:
-		if t.kind not in Maps.ZONES and t.kind not in ["chat","block","platform","spring","spike","decor","background","checkpoint"]:
+		if t.kind not in Maps.ZONES and t.kind not in ["chat","block","platform","collapse","distance","object","spring","spike","decor","background","checkpoint"]:
 			var conflict := false
 			for old in items:
 				if old.kind==t.kind or (t.kind.ends_with("goal") and old.kind.ends_with("goal") and "goal" in [t.kind,old.kind]):
@@ -1152,7 +1169,7 @@ func preview() -> Dictionary:
 	if tool==0:
 		if not dragging or moving<0: return {}
 		var moved: Dictionary = items[moving].duplicate()
-		if resizing:
+		if resizing and moved.kind!="object":
 			moved.w = maxi(20,int(cursor.x)-moved.x)
 			moved.h = maxi(20,int(cursor.y)-moved.y)
 			return moved
@@ -1166,7 +1183,13 @@ func preview() -> Dictionary:
 		var block := {"kind":"platform" if tool==10 else "block","x":int(a.x),"y":int(a.y),"w":maxi(20,absi(int(cursor.x-anchor.x))),"h":maxi(20,absi(int(cursor.y-anchor.y)))}
 		if palette_kind() in Maps.ZONES:
 			block.kind = palette_kind()
-			if block.kind=="boost" and boost_angle>=0: block.rotation = boost_angle
+			if block.kind=="boost":
+				if boost_angle>=0: block.rotation = boost_angle
+				if boost_acceleration>=0: block.acceleration = boost_acceleration
+				block.targets = boost_targets
+			if block.kind=="rules":
+				block.target = -1
+				block.rules = {}
 			return block
 		if tool==23:
 			block.kind = "distance"
@@ -1351,7 +1374,7 @@ func _gui_input(event):
 			if index<0:
 				if not event.shift_pressed: selected.clear()
 			elif not selected.has(index): selected = [index]
-		resizing = tool==0 and selected.size()==1 and index>=0 and items[index].has("w") and point.distance_to(Maps.bounds(items[index]).end)*zoom<18
+		resizing = tool==0 and selected.size()==1 and index>=0 and items[index].kind!="object" and items[index].has("w") and point.distance_to(Maps.bounds(items[index]).end)*zoom<18
 		dragging = true
 
 func _draw():
@@ -1428,6 +1451,14 @@ func draw_map():
 	canvas.draw_rect(area,Color("bac4d6"),false,1/zoom)
 
 func paint(t: Dictionary):
+	if t.kind=="object":
+		for part in t.parts:
+			var translated: Dictionary = part.duplicate(true)
+			translated.x += t.x
+			translated.y += t.y
+			paint(translated)
+		canvas.draw_rect(Maps.bounds(t),Color("91744e"),false,2)
+		return
 	if t.kind=="distance":
 		var r := Maps.bounds(t)
 		canvas.draw_rect(r,Color("a88c3950"))
@@ -1448,7 +1479,7 @@ func paint(t: Dictionary):
 		paint_extra(t,pos)
 		return
 	if t.kind in Maps.ZONES or t.kind=="checkpoint":
-		game.Zones.draw(canvas,t,game.ui.font,Vector2.ZERO,scenery in ["story1","story2","story3","story4","story5","story6"])
+		game.Zones.draw(canvas,t,game.ui.font,Vector2.ZERO,scenery in ["story1","story2","story3","story4","story5","story6"],true)
 		return
 	var c: Color = Tiles.base_color(t,COLORS[2])
 	var id: String = t.get("skin","")
@@ -1550,6 +1581,15 @@ func lesson_choice(panel,x,y,w,choices: Array,value: int) -> OptionButton:
 func lesson_dialog(t: Dictionary,placing: bool):
 	if t.get("kind")=="chat":
 		chat_editor.open(self,t,placing)
+		return
+	if t.get("kind")=="object":
+		object_dialog(t)
+		return
+	if palette_kind()=="boost":
+		boost_dialog(t)
+		return
+	if t.get("kind")=="rules":
+		rules_dialog(t)
 		return
 	if t.get("kind")=="distance":
 		distance_dialog(t)
@@ -1735,4 +1775,156 @@ func distance_dialog(t: Dictionary):
 			return
 		close_modal()
 		change_selected({"distance":int(field_.text),"disappear_far":mode.selected==1})
+	,true)
+
+func numeric_field(parent: Control,caption: String,value: String,x: float,y: float) -> LineEdit:
+	label(parent,caption,x,y,440,23)
+	var input := LineEdit.new()
+	input.position = Vector2(x,y+32)
+	input.size = Vector2(420,45)
+	style(input,24)
+	input.text = value
+	parent.add_child(input)
+	return input
+
+func boost_dialog(t: Dictionary):
+	var panel := make_modal()
+	label(panel,"BOOST 属性",60,36,920,36)
+	label(panel,"0° 向上，90° 向右，180° 向下，270° 向左。",60,110,920,24)
+	var mode := lesson_choice(panel,60,175,920,["固定方向","跟随当前移动方向"],int(boost_angle<0))
+	var angle_field := numeric_field(panel,"方向角度  0–359.9°",str(maxf(0,boost_angle)),60,265)
+	var force_field := numeric_field(panel,"加速度  px/s²  0–50000",str(game.boost_accel if boost_acceleration<0 else boost_acceleration),530,265)
+	label(panel,"作用对象",60,385,920,25)
+	var targets := []
+	for i in 3:
+		var checkbox := CheckBox.new()
+		checkbox.text = ["小蓝","小粉","物体"][i]
+		checkbox.position = Vector2(60+i*305,430)
+		checkbox.size = Vector2(280,55)
+		checkbox.add_theme_font_size_override("font_size",26)
+		checkbox.add_theme_color_override("font_color",INK)
+		checkbox.add_theme_color_override("font_hover_color",ACCENT)
+		checkbox.add_theme_color_override("font_pressed_color",INK)
+		checkbox.button_pressed = (int(t.get("targets",boost_targets)) & (1<<i))!=0
+		panel.add_child(checkbox)
+		targets.append(checkbox)
+	var error := label(panel,"",60,525,920,24)
+	button(panel,"取消",60,725,250,close_modal)
+	button(panel,"应用",655,725,325,func():
+		if not angle_field.text.is_valid_float() or not force_field.text.is_valid_float():
+			error.text = "请输入有效数字"
+			return
+		var deg := angle_field.text.to_float()
+		var force := force_field.text.to_float()
+		if not Maps.scalar(deg,0,359.9) or not Maps.scalar(force,0,50000):
+			error.text = "角度为 0–359.9°，加速度为 0–50000"
+			return
+		boost_angle = -1.0 if mode.selected==1 else deg
+		boost_acceleration = force
+		boost_targets = int(targets[0].button_pressed)+int(targets[1].button_pressed)*2+int(targets[2].button_pressed)*4
+		close_modal()
+		if not t.is_empty():
+			var next := items.duplicate(true)
+			var keep := selected.duplicate()
+			next[keep[0]].acceleration = force
+			next[keep[0]].targets = boost_targets
+			if boost_angle<0: next[keep[0]].erase("rotation")
+			else: next[keep[0]].rotation = boost_angle
+			commit(next)
+			selected = keep
+			sync_inspector()
+		else: refresh()
+	,true)
+
+func rules_dialog(t: Dictionary):
+	var panel := make_modal()
+	label(panel,"区域规则 · 百分比",60,30,920,36)
+	label(panel,"留空则不修改，100 为默认值。离开后恢复，重叠时后者覆盖。",60,85,920,23)
+	var who := lesson_choice(panel,60,125,920,["双方","小蓝","小粉"],t.get("target",-1)+1)
+	var fields := {}
+	var index := 0
+	for key in Maps.RULES:
+		var value: String = str(t.get("rules",{}).get(key,""))
+		var input := numeric_field(panel,Maps.RULES[key]+"  %",value,60+(index%2)*470,210+floori(index/2.0)*90)
+		input.placeholder_text = "不修改"
+		fields[key] = input
+		index += 1
+	var error := label(panel,"",60,680,920,23)
+	button(panel,"取消",60,725,250,close_modal)
+	button(panel,"应用规则",655,725,325,func():
+		var rules := {}
+		for key in fields:
+			var value: String = fields[key].text.strip_edges()
+			if value=="": continue
+			if not value.is_valid_float() or not Maps.scalar(value.to_float(),0 if key in ["wave_force","recoil_ratio"] else 1,1000):
+				error.text = "百分比为 1–1000，奉献力度和反作用可为 0"
+				return
+			rules[key] = value.to_float()
+		close_modal()
+		change_selected({"target":who.selected-1,"rules":rules})
+	,true)
+
+func group_selection():
+	if selected.is_empty():
+		say("先用移动工具框选要组成物体的部分",true)
+		return
+	var parts := []
+	var bounds := Rect2()
+	for index in selected:
+		var t: Dictionary = items[index]
+		if t.kind not in Maps.TERRAIN+Maps.ZONES+Maps.ART+["spring","spike","anchor","object"]:
+			say("起点、终点、检查点、收集物和教学提示不能组成可移动物体",true)
+			return
+		var rect := Maps.bounds(t)
+		bounds = rect if parts.is_empty() else bounds.merge(rect)
+		parts.append(t.duplicate(true))
+	for part in parts:
+		part.x -= int(bounds.position.x)
+		part.y -= int(bounds.position.y)
+	var next := []
+	for index in items.size():
+		if index not in selected: next.append(items[index].duplicate(true))
+	next.append({"kind":"object","x":int(bounds.position.x),"y":int(bounds.position.y),"w":maxi(20,int(bounds.size.x)),"h":maxi(20,int(bounds.size.y)),"gravity":true,"passable":false,"pickable":true,"parts":parts})
+	var doc := Maps.decode(Maps.encode(next,extent,scenery,floating,bg))
+	if doc.has("error"):
+		say("组合失败："+doc.error,true)
+		return
+	if commit(doc.items):
+		tool = 0
+		selected = [items.size()-1]
+		sync_inspector()
+		object_dialog(selected_item())
+
+func object_dialog(t: Dictionary):
+	var panel := make_modal()
+	label(panel,"组合物体",60,36,920,38)
+	label(panel,"保留各部分限制。内部有不可举起物体时，整个组合不可举起。",60,110,920,24)
+	var options := []
+	for i in 3:
+		var checkbox := CheckBox.new()
+		checkbox.text = ["受重力影响","玩家可穿过（不改变区域和尖刺效果）","允许举起"][i]
+		checkbox.position = Vector2(60,190+i*85)
+		checkbox.size = Vector2(920,65)
+		checkbox.add_theme_font_size_override("font_size",27)
+		checkbox.add_theme_color_override("font_color",INK)
+		checkbox.add_theme_color_override("font_hover_color",ACCENT)
+		checkbox.add_theme_color_override("font_pressed_color",INK)
+		checkbox.button_pressed = t.get(["gravity","passable","pickable"][i],i!=1)
+		panel.add_child(checkbox)
+		options.append(checkbox)
+	button(panel,"拆分以编辑内部",60,490,920,func():
+		var next := items.duplicate(true)
+		next.remove_at(selected[0])
+		for source in t.parts:
+			var part: Dictionary = source.duplicate(true)
+			part.x += t.x
+			part.y += t.y
+			next.append(part)
+		close_modal()
+		commit(next)
+		sync_inspector())
+	button(panel,"取消",60,725,250,close_modal)
+	button(panel,"应用",655,725,325,func():
+		close_modal()
+		change_selected({"gravity":options[0].button_pressed,"passable":options[1].button_pressed,"pickable":options[2].button_pressed})
 	,true)
