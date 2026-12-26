@@ -1,0 +1,908 @@
+{
+  "step_stone_0": {
+    "sources": [
+      "footstep_concrete_000"
+    ],
+    "duration": 0.103,
+    "peak_db": -4.44,
+    "sha256": "cdee7af2014c184c7f2196beb6261c7e84faaa6ae067bd2f2231f679d4266c16"
+  },
+  "land_stone_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_concrete_000"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "a0b9b3cc83a854a1d3034646548522ce67bcd6e510ee0a10d49456df99f03821"
+  },
+  "heavy_stone_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "impactPunch_medium_000",
+      "footstep_concrete_000"
+    ],
+    "duration": 0.12,
+    "peak_db": -4.44,
+    "sha256": "9c4bfdf9ebb0b2e86a86a4c03ca2007de99b1581d5636191d1c1230707cc4293"
+  },
+  "step_wood_0": {
+    "sources": [
+      "footstep_wood_000"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "6a6d0a0e3f592ead608939140ba3f90c4f3e70e976b3eec60a7ac1a2a85c910f"
+  },
+  "land_wood_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_wood_000"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "2f4fcd6b7a18dfeb444dadcabfce59507122b44609332fc79b8ce71d3e85aa36"
+  },
+  "heavy_wood_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "impactPunch_medium_000",
+      "footstep_wood_000"
+    ],
+    "duration": 0.124,
+    "peak_db": -4.44,
+    "sha256": "9db0601914a96f981fdac9ab5c320756b2783a498d698251722a02cb76048a76"
+  },
+  "step_grass_0": {
+    "sources": [
+      "footstep_grass_000"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "43658cbfd6945ffae92d2e4d4760b72e8b89f461aa7a1ece07d6e88b2d30fb41"
+  },
+  "land_grass_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_grass_000"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "ef890b3d0f634e604db68a6c4f2a7760208e75f47d8dffe83aeef0ea85506139"
+  },
+  "heavy_grass_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "impactPunch_medium_000",
+      "footstep_grass_000"
+    ],
+    "duration": 0.124,
+    "peak_db": -4.44,
+    "sha256": "cdd41991e8f81421cbf5306c464402cfeaf87f3af86f0c7d966d4752a0b93d05"
+  },
+  "step_snow_0": {
+    "sources": [
+      "footstep_snow_000"
+    ],
+    "duration": 0.14,
+    "peak_db": -4.44,
+    "sha256": "43e4d50c5b9b23142663885854665cb35011c2b65a6a3ec863435a897accdc07"
+  },
+  "land_snow_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_snow_000"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "a2997e2298cff41c3ad4b1b24e5617b1e992ec6cfe6948d116456ee00e868019"
+  },
+  "heavy_snow_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "impactPunch_medium_000",
+      "footstep_snow_000"
+    ],
+    "duration": 0.124,
+    "peak_db": -4.44,
+    "sha256": "77e281679da425d2f5558473779f754045bda4087708fccea75c496b14c7bc57"
+  },
+  "step_cloth_0": {
+    "sources": [
+      "footstep_carpet_000"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "bfc570fe4b164057ae25f26a96ee56ef013752bee086d7cfe58c2acf4cdee2d5"
+  },
+  "land_cloth_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "f23c1c39b8c1a0df759b6a44f7b79f0d5cf393cfc9ac6f82fbdadd90f8a0c11f"
+  },
+  "heavy_cloth_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "impactPunch_medium_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.124,
+    "peak_db": -4.44,
+    "sha256": "540e104e04f752a96d2fec4648eae73b2039d0888f9a32da8d03c75a159b2cd6"
+  },
+  "jump_0": {
+    "sources": [
+      "footstep_concrete_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.128,
+    "peak_db": -4.44,
+    "sha256": "43209634947f8bc15fbabbef518222c10ad544ad86743c6356f45bc0830b3713"
+  },
+  "head_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.104,
+    "peak_db": -4.44,
+    "sha256": "31c7ea99fd161e3cd61b8c4425da53a982f496afde8ba008230b9355eab7bee1"
+  },
+  "lock_0": {
+    "sources": [
+      "impactMetal_light_000",
+      "impactGlass_light_000"
+    ],
+    "duration": 0.099,
+    "peak_db": -4.44,
+    "sha256": "967577f0215233c481db6556400857c8219eee931e3bd2a65b08828514d1833c"
+  },
+  "unlock_0": {
+    "sources": [
+      "impactWood_light_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.085,
+    "peak_db": -4.44,
+    "sha256": "5fc793bd75c37bb2ac9eb412041f3df51de9a84d8f08b48c1fdce16fca59871b"
+  },
+  "wave_0": {
+    "sources": [
+      "impactPunch_medium_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.21,
+    "peak_db": -4.44,
+    "sha256": "2ee3f6059c280405df924ce268d9e324613a94eb0d2bfab95a8ad9fc1167686e"
+  },
+  "hook_0": {
+    "sources": [
+      "impactMetal_light_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.095,
+    "peak_db": -4.44,
+    "sha256": "bcd40d872abd846171b74961f38ae8742ac58120fd2b8f6a35dfa8cae15e5317"
+  },
+  "release_0": {
+    "sources": [
+      "impactWood_light_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.1,
+    "peak_db": -4.44,
+    "sha256": "ac4a6d78c17998f294e95040f630b0710db70d47252566bf5a507d71c287a9c2"
+  },
+  "reel_0": {
+    "sources": [
+      "footstep_carpet_000"
+    ],
+    "duration": 0.08,
+    "peak_db": -4.44,
+    "sha256": "8b91645f87d39e4a9aa2fef3c442468e5566e23f4d2cc32f9d62e3d2c7287abf"
+  },
+  "hand_0": {
+    "sources": [
+      "impactWood_light_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.085,
+    "peak_db": -4.44,
+    "sha256": "32cf7162975c579cfe6ffa409d5c7c0ef4bd8102d2ac77c1913af718432023c0"
+  },
+  "hand_release_0": {
+    "sources": [
+      "footstep_carpet_000"
+    ],
+    "duration": 0.08,
+    "peak_db": -4.44,
+    "sha256": "1fd03c32734b2e38f491e01219a3ec1619e74867b56ae9fca260e082dd4cbfc3"
+  },
+  "spring_0": {
+    "sources": [
+      "impactPlank_medium_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.185,
+    "peak_db": -4.44,
+    "sha256": "ee7e181fd067b813d4a05346a21a2fcf106e57d8853a1f14248a67ec96c4b8f1"
+  },
+  "boost_0": {
+    "sources": [
+      "footstep_carpet_000"
+    ],
+    "duration": 0.16,
+    "peak_db": -4.44,
+    "sha256": "488b73288199bd68b4e78541f46e0a135dc8e54b4bff58633b4782cbb128e07a"
+  },
+  "pickup_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_carpet_000"
+    ],
+    "duration": 0.092,
+    "peak_db": -4.44,
+    "sha256": "4b6dd89c2d8780a09508907af2a2c0fb99afe44cb0784bceacaa0392f5139443"
+  },
+  "putdown_0": {
+    "sources": [
+      "impactWood_light_000",
+      "impactSoft_medium_000"
+    ],
+    "duration": 0.1,
+    "peak_db": -4.44,
+    "sha256": "97a7b2cc50869196fca50a1237e14df9d4ce2037621fe8cfc87d3f906049277f"
+  },
+  "throw_0": {
+    "sources": [
+      "footstep_carpet_000"
+    ],
+    "duration": 0.15,
+    "peak_db": -4.44,
+    "sha256": "45200a52ff8a736b0be33a3bf3e3d4ef92ceaefb7fc39ab9c394b47bc2947d6e"
+  },
+  "object_land_0": {
+    "sources": [
+      "impactWood_light_000",
+      "impactSoft_medium_000"
+    ],
+    "duration": 0.14,
+    "peak_db": -4.44,
+    "sha256": "d4ed07e61792718d3b763a344536275d9ba8d8adbfd905b58d5a7793e8790c1b"
+  },
+  "collapse_0": {
+    "sources": [
+      "impactPlank_medium_000",
+      "impactWood_light_000"
+    ],
+    "duration": 0.18,
+    "peak_db": -4.44,
+    "sha256": "deb89302b3a5de028aa26a7a0a300644f73f986fb8dbfc6f23c91132f9d12461"
+  },
+  "board_0": {
+    "sources": [
+      "impactWood_light_000"
+    ],
+    "duration": 0.065,
+    "peak_db": -4.44,
+    "sha256": "50f497872d487acc2f88f69b647ec1c9d39fd64d7c220c6254cffd68783fd7a1"
+  },
+  "death_0": {
+    "sources": [
+      "impactSoft_medium_000",
+      "footstep_carpet_000",
+      "impactGlass_light_000"
+    ],
+    "duration": 0.24,
+    "peak_db": -4.44,
+    "sha256": "3735ff53f56af214dc4d12d6e40cbbc1a971758fdf511995b2da9c72bebf4980"
+  },
+  "step_stone_1": {
+    "sources": [
+      "footstep_concrete_001"
+    ],
+    "duration": 0.1047,
+    "peak_db": -4.44,
+    "sha256": "775a8cb9c530cf714a2cea314075b0fe442e567606b8c108687ef7db162180f6"
+  },
+  "land_stone_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_concrete_001"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "f4f91855f3c38e26325faa4fb64b6d78b40de2bdd950ea9e7dcc3716f2d59b2b"
+  },
+  "heavy_stone_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "impactPunch_medium_001",
+      "footstep_concrete_001"
+    ],
+    "duration": 0.17,
+    "peak_db": -4.44,
+    "sha256": "abd396815cf71d0f5713909c3df9fbbda23ff218e0e57b50c766826de6422277"
+  },
+  "step_wood_1": {
+    "sources": [
+      "footstep_wood_001"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "1b7ecff6854a33191f6c871710dbccee6687aa2ede950fa4a71cead6e3969208"
+  },
+  "land_wood_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_wood_001"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "292ccc506f75b380b92febb4b4ad9eaec5961ab29278fd705cb7d18390d543f0"
+  },
+  "heavy_wood_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "impactPunch_medium_001",
+      "footstep_wood_001"
+    ],
+    "duration": 0.17,
+    "peak_db": -4.44,
+    "sha256": "9aeb2db90beea891cf6db4c31eae151abfdb8437717b463aabb1408639cfd391"
+  },
+  "step_grass_1": {
+    "sources": [
+      "footstep_grass_001"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "011d66bca0258b2c02c9b32a4d27f4a01bc23ebc00f050fde94bb6ac7c337988"
+  },
+  "land_grass_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_grass_001"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "bd40ff035439bde583ea76707cea4f13feec472e7ef8474204d01502bf7e84d7"
+  },
+  "heavy_grass_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "impactPunch_medium_001",
+      "footstep_grass_001"
+    ],
+    "duration": 0.17,
+    "peak_db": -4.44,
+    "sha256": "999d3ec2b3bfbef433a3fe4bc9327b58bbb09cc3857360a989142e773312eb11"
+  },
+  "step_snow_1": {
+    "sources": [
+      "footstep_snow_001"
+    ],
+    "duration": 0.14,
+    "peak_db": -4.44,
+    "sha256": "92355ba5489e570c85f240b52762d15c1fb5f00bbbaab7890eaa1a78f921d10a"
+  },
+  "land_snow_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_snow_001"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "743c678163152775cb145948656aa3c63cbd6c909cee90cb74e26eeaa22738dc"
+  },
+  "heavy_snow_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "impactPunch_medium_001",
+      "footstep_snow_001"
+    ],
+    "duration": 0.17,
+    "peak_db": -4.44,
+    "sha256": "bd3953f743553569bf4de3d78313b3425f4ba7501610ecfeebd18011b994afc3"
+  },
+  "step_cloth_1": {
+    "sources": [
+      "footstep_carpet_001"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "d4324eec5f1b8942a68bcac5b0e8ea94ae3deca5f225bea4531b6fbee8fafb14"
+  },
+  "land_cloth_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "6fa9e00acdce25e439ee943e2d6e985cc56b8746f74485a539a8a67c5fd14f9f"
+  },
+  "heavy_cloth_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "impactPunch_medium_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.17,
+    "peak_db": -4.44,
+    "sha256": "8b44af350224da9d1bd02019e155592e4cda182ebb869a4fd76aa3c362039c56"
+  },
+  "jump_1": {
+    "sources": [
+      "footstep_concrete_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.128,
+    "peak_db": -4.44,
+    "sha256": "3319bfed42d8c7c8b9b4331a3b03dd3826fe812fe5af94e249805e30dd8245e0"
+  },
+  "head_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.104,
+    "peak_db": -4.44,
+    "sha256": "e9411a1e6127d4de6e2d9d4130e50647caf1f930689d7588fc874eea4cec9a61"
+  },
+  "lock_1": {
+    "sources": [
+      "impactMetal_light_001",
+      "impactGlass_light_001"
+    ],
+    "duration": 0.099,
+    "peak_db": -4.44,
+    "sha256": "47e7bfd6afc3b3f64b3a70ac72fea6e81cd1f77d791448283d1d7a0da4ce877b"
+  },
+  "unlock_1": {
+    "sources": [
+      "impactWood_light_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.085,
+    "peak_db": -4.44,
+    "sha256": "c7796380f9938c5cdbc46a942f6ed5e2caebdabef974e96ce0b754030f9d0425"
+  },
+  "wave_1": {
+    "sources": [
+      "impactPunch_medium_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.21,
+    "peak_db": -4.44,
+    "sha256": "966b6b58d2218f282d18e6d966e811ff0eeb2be1fd395f48daa05136dcd5b072"
+  },
+  "hook_1": {
+    "sources": [
+      "impactMetal_light_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.095,
+    "peak_db": -4.44,
+    "sha256": "330ca30bcf082259d5e1a32018c7e3bd3b51cbdcdff1db8461c355abe510b408"
+  },
+  "release_1": {
+    "sources": [
+      "impactWood_light_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.1,
+    "peak_db": -4.44,
+    "sha256": "5ab21a183b47c70c5a81b83c055afa5cec77afcdbd12b116b33a5c0f65a36514"
+  },
+  "reel_1": {
+    "sources": [
+      "footstep_carpet_001"
+    ],
+    "duration": 0.08,
+    "peak_db": -4.44,
+    "sha256": "ee52c2b2fff97049b7d9a259ede6a8d16358f2c50460ff2711adaea77f6d149a"
+  },
+  "hand_1": {
+    "sources": [
+      "impactWood_light_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.085,
+    "peak_db": -4.44,
+    "sha256": "64e201ca365761b475713bc8a83e2e8d0af24fd36be8b1182b12187c041f3814"
+  },
+  "hand_release_1": {
+    "sources": [
+      "footstep_carpet_001"
+    ],
+    "duration": 0.08,
+    "peak_db": -4.44,
+    "sha256": "592c36648be4baafdf19ef4f327ec6df4dcddf8c23b8a97ba8d92f0e17f90c74"
+  },
+  "spring_1": {
+    "sources": [
+      "impactPlank_medium_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.185,
+    "peak_db": -4.44,
+    "sha256": "ecd0e156211f293e6f1495fa3d4530f1f3240f467b1a3897284f15e1682fe4ae"
+  },
+  "boost_1": {
+    "sources": [
+      "footstep_carpet_001"
+    ],
+    "duration": 0.16,
+    "peak_db": -4.44,
+    "sha256": "b758912a8323ec3005866b034087da5f56aa6a3a42b002edf224c88083559d21"
+  },
+  "pickup_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_carpet_001"
+    ],
+    "duration": 0.092,
+    "peak_db": -4.44,
+    "sha256": "dc28523b3723220b03fbee2744ac8c455529520080be82fcd24e8b30daafa7fc"
+  },
+  "putdown_1": {
+    "sources": [
+      "impactWood_light_001",
+      "impactSoft_medium_001"
+    ],
+    "duration": 0.1,
+    "peak_db": -4.44,
+    "sha256": "c509088472366bd3715e1cf0137fbcd5fd22f4ea8bea788025e51d90779c1329"
+  },
+  "throw_1": {
+    "sources": [
+      "footstep_carpet_001"
+    ],
+    "duration": 0.15,
+    "peak_db": -4.44,
+    "sha256": "7f123bdfa9f3c6efa8123ad1ace50db2248b0117c274b7e8ec2c65aa0c908944"
+  },
+  "object_land_1": {
+    "sources": [
+      "impactWood_light_001",
+      "impactSoft_medium_001"
+    ],
+    "duration": 0.14,
+    "peak_db": -4.44,
+    "sha256": "a06eee358df94f48ffc0602b696d8580fadc9def69c5c535e140e371605a718f"
+  },
+  "collapse_1": {
+    "sources": [
+      "impactPlank_medium_001",
+      "impactWood_light_001"
+    ],
+    "duration": 0.18,
+    "peak_db": -4.44,
+    "sha256": "432bc7557ef1c7750830e555324fe14957be73df3447d275f77bca460a2c94cf"
+  },
+  "board_1": {
+    "sources": [
+      "impactWood_light_001"
+    ],
+    "duration": 0.065,
+    "peak_db": -4.44,
+    "sha256": "459c71ba1c4a919c65607c92aaa0c9e12a03e98d34c095c2b0a0aa8b8c530d79"
+  },
+  "death_1": {
+    "sources": [
+      "impactSoft_medium_001",
+      "footstep_carpet_001",
+      "impactGlass_light_001"
+    ],
+    "duration": 0.24,
+    "peak_db": -4.44,
+    "sha256": "b67f2faeae8f37519b60ebe5607f411c090adc9c29d5f3431faf0d068b778659"
+  },
+  "step_stone_2": {
+    "sources": [
+      "footstep_concrete_002"
+    ],
+    "duration": 0.1099,
+    "peak_db": -4.44,
+    "sha256": "421cb1ec65cfa28c65a9dbb9646f6e44e196c7040a07f75e742979e8279f21d8"
+  },
+  "land_stone_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_concrete_002"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "740e4b094ece05ea1853943bedba8be7c32d387bd13a3ab81b5e754adbc56414"
+  },
+  "heavy_stone_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "impactPunch_medium_002",
+      "footstep_concrete_002"
+    ],
+    "duration": 0.1323,
+    "peak_db": -4.44,
+    "sha256": "fccf832165773d9a7fba782c393ae19126c79b26e00964b4cc147a7d92a833de"
+  },
+  "step_wood_2": {
+    "sources": [
+      "footstep_wood_002"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "f342beea19e3883370f0b6462ff6d6152957bc901c7da9e60a6e8670f1d5417d"
+  },
+  "land_wood_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_wood_002"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "55ce8eef3c8617f1885068d52a761ee9caf3bdc8480c8c7bdb986679a3b45d0c"
+  },
+  "heavy_wood_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "impactPunch_medium_002",
+      "footstep_wood_002"
+    ],
+    "duration": 0.1323,
+    "peak_db": -4.44,
+    "sha256": "aa024a11f5d5a6550dbe9a0846a48de137e8dead972cd82d3b0dd64849ccb886"
+  },
+  "step_grass_2": {
+    "sources": [
+      "footstep_grass_002"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "9dbea4ec402a73ad185b8cd00086d12e8fabe25f6d16dafd4b93ca74b9b333ee"
+  },
+  "land_grass_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_grass_002"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "4117e57bdc110849e66f7ab25db0b606d67b0ebbb021b62bc1a340bf031cb81d"
+  },
+  "heavy_grass_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "impactPunch_medium_002",
+      "footstep_grass_002"
+    ],
+    "duration": 0.1323,
+    "peak_db": -4.44,
+    "sha256": "9a7a67c00805def84c7d68a52e7f96ffc4f4c75275f01275add3e44e1d0347cd"
+  },
+  "step_snow_2": {
+    "sources": [
+      "footstep_snow_002"
+    ],
+    "duration": 0.14,
+    "peak_db": -4.44,
+    "sha256": "aba6087046490c4e8446fde6ac3b03f5120e959da6a7275e040f89bb29c03b51"
+  },
+  "land_snow_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_snow_002"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "0ea30b7091711ffcc404b68007a3765b7d325684192d7af35af3200d36644b03"
+  },
+  "heavy_snow_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "impactPunch_medium_002",
+      "footstep_snow_002"
+    ],
+    "duration": 0.1323,
+    "peak_db": -4.44,
+    "sha256": "99f2c1cb8059a0bb19c6cea9c72c575d4aea97fe3762a830e197bf0e9115d74a"
+  },
+  "step_cloth_2": {
+    "sources": [
+      "footstep_carpet_002"
+    ],
+    "duration": 0.11,
+    "peak_db": -4.44,
+    "sha256": "d4324eec5f1b8942a68bcac5b0e8ea94ae3deca5f225bea4531b6fbee8fafb14"
+  },
+  "land_cloth_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.115,
+    "peak_db": -4.44,
+    "sha256": "c9336aea5334b7a482201039ff0c742e1e4af1b03d36a834f84dfc62daa1198c"
+  },
+  "heavy_cloth_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "impactPunch_medium_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.1323,
+    "peak_db": -4.44,
+    "sha256": "8a9572203b460b5b4e673ab294cce3c528f0309db253ced08bd642b467e447a6"
+  },
+  "jump_2": {
+    "sources": [
+      "footstep_concrete_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.128,
+    "peak_db": -4.44,
+    "sha256": "c83fee47e493c5107c7ecc75e30163cd3f2f35eddb26cf6b149033b553d34da0"
+  },
+  "head_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.104,
+    "peak_db": -4.44,
+    "sha256": "28d2ce22ed96603e2e85f8a369a178eba5c2bb66001f1b9875227285d95dd1c0"
+  },
+  "lock_2": {
+    "sources": [
+      "impactMetal_light_002",
+      "impactGlass_light_002"
+    ],
+    "duration": 0.099,
+    "peak_db": -4.44,
+    "sha256": "05b2b8eb62bad6becd87d1edc0ea297ded40738a1974dbfd4b066b3fd585893c"
+  },
+  "unlock_2": {
+    "sources": [
+      "impactWood_light_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.085,
+    "peak_db": -4.44,
+    "sha256": "d097f49fbb98e3e5ea72b669254a27ffa9d660e5c34dd022130c312b52f86d59"
+  },
+  "wave_2": {
+    "sources": [
+      "impactPunch_medium_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.21,
+    "peak_db": -4.44,
+    "sha256": "61daf7c74e085802526634b0ebbad5465ce52d6c547ad9935e3e4207aa145aee"
+  },
+  "hook_2": {
+    "sources": [
+      "impactMetal_light_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.095,
+    "peak_db": -4.44,
+    "sha256": "8a360e949f7a548427ba9e3bc1f070c655c498fe3ba786ae10f4ea37df0c5a77"
+  },
+  "release_2": {
+    "sources": [
+      "impactWood_light_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.1,
+    "peak_db": -4.44,
+    "sha256": "6603226fc027b5b85b7f0996a49a6f04710624f6558f32e270e29d206edaf243"
+  },
+  "reel_2": {
+    "sources": [
+      "footstep_carpet_002"
+    ],
+    "duration": 0.08,
+    "peak_db": -4.44,
+    "sha256": "ee52c2b2fff97049b7d9a259ede6a8d16358f2c50460ff2711adaea77f6d149a"
+  },
+  "hand_2": {
+    "sources": [
+      "impactWood_light_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.085,
+    "peak_db": -4.44,
+    "sha256": "a15adef2548ddca1c7215764c786e44b73ea36f01d16bdc76768d6a3e25f6064"
+  },
+  "hand_release_2": {
+    "sources": [
+      "footstep_carpet_002"
+    ],
+    "duration": 0.08,
+    "peak_db": -4.44,
+    "sha256": "592c36648be4baafdf19ef4f327ec6df4dcddf8c23b8a97ba8d92f0e17f90c74"
+  },
+  "spring_2": {
+    "sources": [
+      "impactPlank_medium_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.185,
+    "peak_db": -4.44,
+    "sha256": "9c12e113994b5be01ba23eb591946777c691f8eb8b604e98be7076bb3f77b4bb"
+  },
+  "boost_2": {
+    "sources": [
+      "footstep_carpet_002"
+    ],
+    "duration": 0.16,
+    "peak_db": -4.44,
+    "sha256": "b758912a8323ec3005866b034087da5f56aa6a3a42b002edf224c88083559d21"
+  },
+  "pickup_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_carpet_002"
+    ],
+    "duration": 0.092,
+    "peak_db": -4.44,
+    "sha256": "01f1055889a5f198d3f47277383c1b3e6937c176bc45c7d575130ae2af3c97a2"
+  },
+  "putdown_2": {
+    "sources": [
+      "impactWood_light_002",
+      "impactSoft_medium_002"
+    ],
+    "duration": 0.1,
+    "peak_db": -4.44,
+    "sha256": "92d756a0fb4d8f5e1b87b4dff8ff94b9d938ec8d572f5b114c99226a6e84752a"
+  },
+  "throw_2": {
+    "sources": [
+      "footstep_carpet_002"
+    ],
+    "duration": 0.15,
+    "peak_db": -4.44,
+    "sha256": "7f123bdfa9f3c6efa8123ad1ace50db2248b0117c274b7e8ec2c65aa0c908944"
+  },
+  "object_land_2": {
+    "sources": [
+      "impactWood_light_002",
+      "impactSoft_medium_002"
+    ],
+    "duration": 0.14,
+    "peak_db": -4.44,
+    "sha256": "d94d86dca2511f7e3e4c42b2a6b5afa293042e93eaf203f467f1c88cd5026910"
+  },
+  "collapse_2": {
+    "sources": [
+      "impactPlank_medium_002",
+      "impactWood_light_002"
+    ],
+    "duration": 0.18,
+    "peak_db": -4.44,
+    "sha256": "53bf7d78ba44aa765b0ee79b6164521429ba8680f820cda4d47540fbf0cdc5fe"
+  },
+  "board_2": {
+    "sources": [
+      "impactWood_light_002"
+    ],
+    "duration": 0.065,
+    "peak_db": -4.44,
+    "sha256": "6dde570057680871e737a89953771bc7d6c782552c79dc0c284be80a5f0e4a9b"
+  },
+  "death_2": {
+    "sources": [
+      "impactSoft_medium_002",
+      "footstep_carpet_002",
+      "impactGlass_light_002"
+    ],
+    "duration": 0.24,
+    "peak_db": -4.44,
+    "sha256": "ec9f056e0ff077f8b45170f746fa5cfa4a1a92a067798400c6f93c4ca631c834"
+  }
+}

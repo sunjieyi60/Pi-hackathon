@@ -2,6 +2,10 @@ extends RefCounted
 
 # Only these numeric fields may be updated. Their defaults live in game.gd.
 const FIELDS := {
+	"CARRY_REACH":["carry_reach",20,300],
+	"THROW_SPEED":["throw_speed",1,4000],
+	"THROW_VELOCITY_INHERIT":["throw_inherit",0,1],
+	"OBJECT_GROUND_BRAKE":["object_brake",0,10000],
 	"MIN_JUMP_RATIO":["min_jump",0.1,1],
 	"FULL_JUMP_HOLD":["full_hold",0.05,0.4],
 	"HAZARD_INSET":["hurt_inset",0,15],

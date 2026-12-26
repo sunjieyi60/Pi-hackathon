@@ -1,7 +1,14 @@
 extends Node
 
 const Player = preload("res://player.gd")
-const VERSION := 20
+const VERSION := 23
+# Keep replay bounded even when the connection stalls (200 ms at 60 Hz).
+const MAX_REPLAY := 12
+const EDGE_ECHO := 3
+enum Field {
+	HELPER, HOLDER, LINKED, GOAL, SPRINGS, VEIL, FLAG, CRYSTALS, TOUCHES,
+	FADING, ROPES, DYING, DEATH_TIME, COLLAPSE, DISTANCE, LIFT, CARGO
+}
 const Maps = preload('res://map_format.gd')
 enum Role { OFFLINE, HOST, GUEST }
 var role := Role.OFFLINE
@@ -19,8 +26,15 @@ var frame := 0
 var last_frame := -1
 var last_input := -1
 var pending: Array = []
-var samples: Array = []
-var smooth_steps := 0
+var history: Array = []
+var last_press := {}
+var echo_frame := -1
+var echo_mask := 0
+var consumed := -1
+var stream := 0
+var predicted := false
+var stale_ticks := 0
+var offsets := [Vector2.ZERO,Vector2.ZERO]
 var pause_request := -1
 var restart := false
 @onready var game = get_parent()
@@ -52,9 +66,19 @@ func reset_controls():
 	pause_request = -1
 	last_input = -1
 	last_frame = -1
+	stream = 0
+	reset_prediction()
+
+func reset_prediction():
 	pending.clear()
-	samples.clear()
-	smooth_steps = 0
+	history.clear()
+	echo_frame = -1
+	echo_mask = 0
+	last_press.clear()
+	consumed = -1
+	predicted = false
+	stale_ticks = 0
+	offsets.fill(Vector2.ZERO)
 
 func close():
 	if not active():
@@ -265,28 +289,66 @@ func tick(dt: float):
 		game.resume()
 	pause_request = -1
 
-func guest_controls():
+func guest_controls(dt: float):
 	if partner!=1: return
 	if Input.is_action_just_pressed("pause_game") and game.mode!=game.Mode.FADE:
 		request_pause(game.mode==game.Mode.PLAY)
-	if game.mode==game.Mode.PLAY:
-		var keys := Player.read_network_keys()
-		var next := keys & Player.HELD
-		if frame%2==0 or next!=held:
-			held = next
-			direction.rpc_id(1,epoch,frame,held)
+	var playing: bool = game.mode==game.Mode.PLAY and (pending.is_empty() or not pending[0][Field.FADING])
+	var keys := 0
+	if playing:
+		keys = Player.read_network_keys()
+		held = keys & Player.HELD
 		if keys & Player.EDGES:
-			press.rpc_id(1,epoch,frame,keys)
-	# Pace incoming pairs on the physics clock. A packet arriving one tick
-	# early no longer replaces an interpolation that is still in progress.
-	if not samples.is_empty() and (smooth_steps==0 or samples.size()>2):
-		var sample: Array = samples.pop_front()
-		apply_sample(sample[0],sample[1],sample[2],sample[3])
-	if smooth_steps>0:
+			echo_frame = frame
+			echo_mask = keys & Player.EDGES
+			press.rpc_id(1,epoch,stream,frame,keys)
+		# Echo recent taps on the movement channel so a retransmit on the
+		# reliable channel doesn't stall a jump or delay a rope release.
+		if frame-echo_frame>EDGE_ECHO: echo_mask = 0
+		direction.rpc_id(1,epoch,stream,frame,held,echo_frame,echo_mask)
+		peer.host.flush()
+	reconcile(dt,keys,playing)
+
+func simulate(dt: float,keys: int):
+	game.actors[0].keys = keys
+	game.actors[1].keys &= Player.HELD
+	game.step_motion(dt,true)
+	for actor in game.actors: actor.animate(dt)
+
+func reconcile(dt: float,keys: int,playing: bool):
+	# Undo the previous render correction before doing any physics.
+	var shown := [game.actors[0].position,game.actors[1].position]
+	for i in 2: game.actors[i].position -= offsets[i]
+	stale_ticks += 1
+	if not pending.is_empty():
+		stale_ticks = 0
+		var ack: int = pending[3]
+		apply_sample(pending[0],pending[1],pending[2])
+		pending.clear()
+		while not history.is_empty() and history.front()[0]<=ack:
+			history.pop_front()
+		if playing:
+			for input in history:
+				simulate(dt,input[1])
+		else:
+			history.clear()
+		# Compare at the same input tick, before integrating the new input.
+		# Large relocations and transitions must never glide across the map.
 		for i in 2:
-			game.actors[i].display_pose(pending[i],1.0/smooth_steps)
-		smooth_steps -= 1
-		game.follow()
+			var error: Vector2 = shown[i]-game.actors[i].position
+			offsets[i] = error if predicted and playing and error.length()<150 else Vector2.ZERO
+		predicted = playing
+	if playing:
+		if predicted and stale_ticks<MAX_REPLAY:
+			simulate(dt,keys)
+		history.append([frame,keys])
+		if history.size()>MAX_REPLAY: history.pop_front()
+	for i in 2:
+		offsets[i] *= exp(-dt*(24.0 if i==0 else 16.0))
+		if offsets[i].length_squared()<0.01: offsets[i] = Vector2.ZERO
+		game.actors[i].position += offsets[i]
+	if playing: game.art.update_hint(dt)
+	game.follow()
 
 func request_retry():
 	if partner==1: command.rpc_id(1,epoch,2)
@@ -307,83 +369,112 @@ func sync_pause(value: bool):
 	if is_host() and partner>1:
 		held = 0
 		edges = 0
-		show_pause.rpc_id(partner,epoch,value)
+		stream += 1
+		show_pause.rpc_id(partner,epoch,stream,value)
 
 @rpc("authority","call_remote","reliable")
-func show_pause(number: int,value: bool):
+func show_pause(number: int,generation: int,value: bool):
 	if not is_guest() or epoch!=number: return
+	stream = generation
+	reset_prediction()
 	if value: game.pause_game()
 	else: game.resume()
 
-func accept_input(number: int) -> bool:
-	return from_guest() and not loading and epoch==number and game.mode==game.Mode.PLAY
+func accept_input(number: int,generation: int) -> bool:
+	return from_guest() and not loading and epoch==number and generation==stream and game.mode==game.Mode.PLAY
 
-@rpc("any_peer","call_remote","unreliable_ordered",1)
-func direction(number: int,seq: int,mask: int):
-	if not accept_input(number) or seq<=last_input: return
-	last_input = seq
-	held = mask & Player.HELD
-	silence = 0
-
-@rpc("any_peer","call_remote","reliable")
-func press(number: int,seq: int,mask: int):
-	if not accept_input(number): return
-	edges |= mask & Player.EDGES
-	if seq>=last_input:
-		held = mask & Player.HELD
+func receive_input(seq: int,mask: int,tap: int,buttons: int):
+	# Reliable and movement channels can arrive in opposite order. A newer
+	# hook, for example, must not suppress a delayed jump on a different key.
+	if buttons and tap>=0 and tap<=seq:
+		for bit in [Player.JUMP,Player.LOCK,Player.WAVE,Player.HOOK]:
+			if buttons & bit and tap>last_press.get(bit,-1):
+				last_press[bit] = tap
+				edges |= bit
+	if seq>last_input:
 		last_input = seq
+		held = mask & Player.HELD
 		silence = 0
 
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func direction(number: int,generation: int,seq: int,mask: int,tap: int,buttons: int):
+	if accept_input(number,generation):
+		receive_input(seq,mask,tap,buttons)
+
+@rpc("any_peer","call_remote","reliable")
+func press(number: int,generation: int,seq: int,mask: int):
+	if accept_input(number,generation):
+		receive_input(seq,mask,seq,mask & Player.EDGES)
+
 func take_input() -> int:
+	consumed = last_input
 	var value := held | edges
 	edges = 0
 	return value
 
 func _physics_process(_dt):
-	if not is_host() or partner<=1 or loading or frame%2!=0: return
+	if not is_host() or partner<=1 or loading: return
 	if game.mode not in [game.Mode.PLAY,game.Mode.FADE,game.Mode.PAUSE]: return
-	var state := [game.helper,game.holder,game.swinger,game.rope_length,game.linked_time,
-		game.goal_ready,PackedFloat32Array(game.spring_timers),game.art.fades,game.ui.veil.color.a,
-		game.mode==game.Mode.FADE,game.original_rope,game.checkpoint,game.crystals,game.touches.duplicate(),game.fixed_anchor,game.ropes.duplicate(true),game.dying,game.death_time,game.collapsing.map(func(t): return [t.down,t.time,t.fall_age]),game.distance_boards.map(func(t): return t.active)]
-	snapshot.rpc_id(partner,epoch,frame,state,game.actors[0].pose_packet(),game.actors[1].pose_packet())
+	if game.mode==game.Mode.PAUSE and frame%6!=0: return
+	var boards := PackedFloat32Array()
+	for tile in game.collapsing:
+		boards.append(1.0 if tile.down else 0.0)
+		boards.append(tile.time)
+		boards.append(tile.fall_age)
+	var active_boards := PackedByteArray()
+	for tile in game.distance_boards: active_boards.append(int(tile.active))
+	var lift := [game.pull_time,game.origin,game.brace,game.landing] if game.helper>=0 else []
+	var state := [game.helper,game.holder,game.linked_time,game.goal_ready,
+		PackedFloat32Array(game.spring_timers),game.ui.veil.color.a,
+		game.checkpoint,game.crystals,game.touches,game.mode==game.Mode.FADE,
+		game.ropes,game.dying,game.death_time,boards,active_boards,lift,game.cargo.packet()]
+	snapshot.rpc_id(partner,epoch,stream,frame,consumed,state,game.actors[0].pose_packet(),game.actors[1].pose_packet())
+	peer.host.flush()
 
 @rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(number: int,seq: int,state: Array,blue: Array,pink: Array):
+func snapshot(number: int,generation: int,seq: int,ack: int,state: Array,blue: Array,pink: Array):
 	if game.mode not in [game.Mode.PLAY,game.Mode.PAUSE,game.Mode.FADE]: return
-	if not is_guest() or epoch!=number or seq<=last_frame or game.actors.size()!=2: return
-	var steps := 1 if last_frame<0 or game.mode==game.Mode.PAUSE else 2
+	if not is_guest() or epoch!=number or stream!=generation or seq<=last_frame or game.actors.size()!=2: return
 	last_frame = seq
-	if steps==1 or state[9]:
-		samples.clear()
-		apply_sample(state,blue,pink,steps)
-	else:
-		samples.append([state,blue,pink,steps])
-		if samples.size()>3: samples.pop_front()
+	# Network polling can produce a burst. Only reconcile the latest complete
+	# world state per tick, never play an obsolete queue of snapshots.
+	pending = [state,blue,pink,ack]
 
-func apply_sample(state: Array,blue: Array,pink: Array,steps: int):
-	smooth_steps = steps
-	game.helper = state[0]
-	game.holder = state[1]
-	game.swinger = state[2]
-	game.rope_length = state[3]
-	game.original_rope = state[10]
-	game.checkpoint = state[11]
-	game.collect(state[12])
-	game.touches = state[13]
-	game.fixed_anchor = state[14]
-	game.ropes = state[15]
-	game.dying = state[16]
-	game.death_time = state[17]
-	for i in mini(game.distance_boards.size(),state[19].size()): game.distance_boards[i].active = state[19][i]
-	for i in mini(game.collapsing.size(),state[18].size()):
-		game.collapsing[i].down = state[18][i][0]
-		game.collapsing[i].time = state[18][i][1]
-		game.collapsing[i].fall_age = state[18][i][2]
+func apply_sample(state: Array,blue: Array,pink: Array):
+	game.helper = state[Field.HELPER]
+	game.holder = state[Field.HOLDER]
+	game.linked_time = state[Field.LINKED]
+	game.goal_ready = state[Field.GOAL]
+	game.spring_timers.assign(Array(state[Field.SPRINGS]))
+	game.ui.veil.color = Color(0,0,0,state[Field.VEIL])
+	game.checkpoint = state[Field.FLAG]
+	game.collect(state[Field.CRYSTALS])
+	if state[Field.FADING]: game.mode = game.Mode.FADE
+	game.touches = state[Field.TOUCHES]
+	game.ropes = state[Field.ROPES]
+	game.restore_rope_view()
+	game.dying = state[Field.DYING]
+	game.death_time = state[Field.DEATH_TIME]
+	for i in mini(game.collapsing.size(),state[Field.COLLAPSE].size()/3):
+		var tile = game.collapsing[i]
+		var down: bool = state[Field.COLLAPSE][3*i]>0.5
+		if tile.down!=down:
+			tile.down = down
+			tile.body.process_mode = Node.PROCESS_MODE_DISABLED if down else Node.PROCESS_MODE_INHERIT
+		tile.time = state[Field.COLLAPSE][3*i+1]
+		tile.fall_age = state[Field.COLLAPSE][3*i+2]
+	for i in mini(game.distance_boards.size(),state[Field.DISTANCE].size()):
+		var tile = game.distance_boards[i]
+		var enabled := bool(state[Field.DISTANCE][i])
+		if tile.active!=enabled:
+			tile.active = enabled
+			tile.body.collision_layer = tile.layer if enabled else 0
+	if game.helper>=0:
+		game.pull_time = state[Field.LIFT][0]
+		game.origin = state[Field.LIFT][1]
+		game.brace = state[Field.LIFT][2]
+		game.landing = state[Field.LIFT][3]
 	for a in game.actors: a.visible = not game.dying
-	game.linked_time = state[4]
-	game.goal_ready = state[5]
-	game.spring_timers.assign(Array(state[6]))
-	game.art.fades = state[7]
-	game.ui.veil.color = Color(0,0,0,state[8])
-	if state[9]: game.mode = game.Mode.FADE
-	pending = [blue,pink]
+	game.cargo.restore(state[Field.CARGO])
+	game.actors[0].restore_pose(blue)
+	game.actors[1].restore_pose(pink)
