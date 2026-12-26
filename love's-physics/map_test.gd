@@ -50,6 +50,7 @@ func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await frames(4)
 	game = current_scene
+	await tap_key(KEY_ENTER)
 	ed = game.editor
 	ed.directory = "res://.godot/test_maps"
 	DirAccess.make_dir_recursive_absolute(ed.directory)
@@ -69,6 +70,7 @@ func run():
 	await draw_item(9,Vector2(880,520),Vector2(880,520))
 	check(ed.items.size()==4,"erase")
 	ed.undo()
+	await click(ed.buttons[7])
 	await click(ed.colors[0])
 	await draw_item(7,Vector2(540,830),Vector2(540,830))
 	await click(ed.colors[1])
@@ -135,7 +137,7 @@ func run():
 	game.actors[1].velocity = Vector2.ZERO
 	await frames(4)
 	check(game.mode==game.Mode.FADE,"spike death")
-	await frames(43)
+	await frames(ceili((game.fade_seconds+0.55)*Engine.physics_ticks_per_second)+5)
 	check(game.level==0 and game.actors[1].position.x==320,"spike restart")
 	game.actors[1].position = game.data.goals[0]
 	game.actors[0].position = game.data.goals[1]
@@ -143,7 +145,7 @@ func run():
 	check(game.mode==game.Mode.PLAY,"swapped goals")
 	for i in 2: game.actors[i].position = game.data.goals[i]
 	await frames(42)
-	check(ed.visible and ed.items.size()==9 and game.album.completed.is_empty(),"preview return")
+	check(ed.visible and ed.items.size()==9 and game.chapter==0,"preview return")
 	ed.exit_editor()
 	game.prefs.flags.select = true
 	await click(game.ui.buttons[0])
@@ -163,9 +165,9 @@ func run():
 	ed.enter()
 	ed.new_map()
 	await draw_item(1,Vector2(0,840),Vector2(1920,1080))
-	await draw_item(2,Vector2(160,820),Vector2(160,820))
-	await draw_item(3,Vector2(320,820),Vector2(320,820))
-	await draw_item(4,Vector2(1680,820),Vector2(1680,820))
+	await draw_item(2,Vector2(160,840),Vector2(160,840))
+	await draw_item(3,Vector2(320,840),Vector2(320,840))
+	await draw_item(4,Vector2(1680,840),Vector2(1680,840))
 	check(ed.validate_map(),"from scratch")
 	await click(find_button(ed,"试玩"))
 	await frames(3)
@@ -181,6 +183,9 @@ func run():
 	await test_properties()
 	await test_preferences()
 	await test_retry()
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	print("FAILURES ",failed)
 	quit(failed)
 

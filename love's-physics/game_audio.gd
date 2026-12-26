@@ -22,8 +22,8 @@ const EVENTS := {
 	"throw":["actions/throw_0",-20,0.15], "object_land":["actions/object_land_0",-16,0.2],
 	"collapse":["actions/collapse_0",-16,0.15], "board":["actions/board_0",-24,0.15],
 	"checkpoint":["confirmation_002",-13,0.5], "gem":["glass_002",-7,0.08],
+	"gem_echo":["glass_002",-15,0.16],
 	"death":["actions/death_0",-13,0.5], "clear":["confirmation_002",-11,0.5],
-	"page":["open_001",-24,0.15], "portal":["phaseJump1",-20,0.3],
 	"meteor":["impactSoft_medium_000",-11,0.2], "place":["drop_001",-23,0.07]
 }
 var players: Array[AudioStreamPlayer] = []
@@ -41,9 +41,6 @@ var from_gain := 0.0
 var previous := {}
 var world_id := 0
 var last_mode := -1
-var phase := -1
-var page := -1
-var meteors := [false,false]
 var step_distance := [0.0,0.0]
 var fall_peak := [0.0,0.0]
 var variants := {}
@@ -140,6 +137,7 @@ func emit(event: String,who := -1,strength := 0.5,material := "stone"):
 	var gain: float = lerpf(-5.0,1.0,clampf(strength,0,1)) if event in ["land","object_land","wave","spring","meteor"] else 0.0
 	voice.volume_db = float(EVENTS[event][1])+gain
 	voice.pitch_scale = (1.01 if who==0 else 0.99 if who==1 else 1.0)*[1.0,0.985,1.015][cursor%3]
+	if event=="gem_echo": voice.pitch_scale = 1.5
 	voice.set_meta("priority",priority(event))
 	voice.set_meta("started",clock)
 	voice.play()
@@ -160,9 +158,9 @@ func surface(a) -> String:
 	return "stone"
 
 func desired_track() -> String:
-	if game.mode in [game.Mode.TITLE,game.Mode.SELECT,game.Mode.LOBBY,game.Mode.EDITOR,game.Mode.OPENING,game.Mode.RESULT,game.Mode.CHOICE,game.Mode.CARD]: return "title"
+	if game.mode in [game.Mode.TITLE,game.Mode.SELECT,game.Mode.LOBBY,game.Mode.EDITOR,game.Mode.RESULT,game.Mode.CARD]: return "title"
+	if game.chapter==game.Campaign.COUNT: return "title"
 	if game.mode==game.Mode.PAUSE: return track if track!="" else "gentle"
-	if game.chapter==8: return "title"
 	if game.chapter>=4 or (game.chapter==0 and game.level>=4 and game.data.get("theme","")!="valley"): return "adventure"
 	return "gentle"
 
@@ -231,23 +229,6 @@ func observe(dt: float):
 		if mode==game.Mode.FADE: emit("death" if game.dying else "clear")
 		elif mode==game.Mode.RESULT: emit("clear")
 	last_mode = mode
-	if mode==game.Mode.OPENING:
-		if phase!=game.opening.phase:
-			phase = game.opening.phase
-			if phase==1:
-				emit("portal")
-				meteors.fill(false)
-		if page!=game.opening.page:
-			page = game.opening.page
-			emit("page")
-		if phase==1:
-			for i in 2:
-				if not meteors[i] and game.opening.elapsed>=1.47+i*0.14:
-					emit("meteor",i)
-					meteors[i] = true
-		return
-	phase = -1
-	page = -1
 	if mode!=game.Mode.PLAY or game.actors.size()!=2 or game.prefs.visible: return
 	var id: int = game.world.get_instance_id()
 	var now := sample()

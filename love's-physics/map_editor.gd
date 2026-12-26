@@ -50,6 +50,7 @@ const SAMPLE := [
 	{"kind":"blue_spawn","x":160,"y":840},{"kind":"pink_spawn","x":320,"y":840},
 	{"kind":"goal","x":1680,"y":840}]
 var directory := "user://maps"
+var browser_actions := []
 var items := SAMPLE.duplicate(true)
 var extent := Maps.DEFAULT_SIZE
 var zoom := SCALE
@@ -602,7 +603,7 @@ func story_list():
 	var panel := make_modal()
 	label(panel,"主线地图",60,42,920,42)
 	label(panel,"普通保存只生成自制地图。编辑后回这里，可应用到本机主线。",60,128,930,26)
-	for i in 8:
+	for i in game.Campaign.COUNT:
 		var title := "%02d　%s" % [i+1,game.Campaign.NAMES[i]]
 		if game.story_changes.has_section_key("maps",str(i+1)): title += "　· 已修改"
 		button(panel,title,60+470*(i%2),220+110*floori(i/2.0),446,func():
@@ -610,7 +611,7 @@ func story_list():
 				confirm("打开主线副本将替换当前未保存的修改，继续吗？",load_story.bind(i+1))
 			else: load_story(i+1))
 	button(panel,"返回",60,718,235,close_modal)
-	if scenery.begins_with("story"):
+	if scenery.begins_with("story") and int(scenery.trim_prefix("story"))<=game.Campaign.COUNT:
 		var index := int(scenery.trim_prefix("story"))
 		button(panel,"应用到主线 %02d" % index,633,718,347,func():
 			confirm("将当前地图用于本机第 %02d 关？会替换之前应用的版本。" % index,apply_story.bind(index,false)),true)
@@ -762,6 +763,7 @@ func make_modal() -> Control:
 	return panel
 
 func close_modal():
+	browser_actions.clear()
 	if is_instance_valid(modal):
 		modal.hide()
 		modal.queue_free()
@@ -816,7 +818,7 @@ func browse():
 func open_list(templates := false):
 	var folder := templates_dir if templates else directory
 	var panel := make_modal()
-	label(panel,"世界模板" if templates else "自制地图" if in_browser else "打开地图",58,40,920,43)
+	var heading := label(panel,"世界模板" if templates else "自制地图" if in_browser else "打开地图",58,40,920,43)
 	var list := ItemList.new()
 	list.position = Vector2(58,125)
 	list.size = Vector2(924,462)
@@ -836,11 +838,31 @@ func open_list(templates := false):
 	files.sort()
 	for file in files:
 		if file.ends_with(".json"): list.add_item(("我的　·　" if templates else "")+file.get_basename())
+	var first_bundled := list.item_count
+	if not templates:
+		var names: Array = game.archive_names()
+		for i in (names.size() if in_browser else 4):
+			list.add_item("内置　·　"+names[i])
 	var note := label(panel,"选中模板后载入独立副本，可继续编辑或另存地图。" if templates else "请选择一张地图" if list.item_count else "尚无地图，请从标题进入地图编辑器保存一张",58,600,924,25)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var use_map = func():
 		if list.get_selected_items().is_empty(): return
 		var index := list.get_selected_items()[0]
+		if not templates and index>=first_bundled:
+			var bundled := index-first_bundled
+			if in_browser:
+				close_modal()
+				hide()
+				game.play_archive(bundled)
+			elif bundled<2:
+				var level: Dictionary = game.chapter_data(7+bundled)
+				var load_copy := load_template.bind(level,game.archive_names()[bundled])
+				if Maps.encode(items,extent,scenery,floating,bg)!=saved:
+					confirm("打开地图会替换当前未保存的修改，继续吗？",load_copy)
+				else: load_copy.call()
+			else:
+				confirm("载入副本将替换当前画布，继续吗？",load_template.bind(Worlds.built_in(0 if bundled==2 else 4),game.archive_names()[bundled]))
+			return
 		if templates and index<Worlds.NAMES.size():
 			confirm("载入模板将替换当前画布，继续吗？",load_template.bind(Worlds.built_in(index),Worlds.NAMES[index]))
 			return
@@ -863,11 +885,32 @@ func open_list(templates := false):
 				return
 			close_modal()
 			hide()
-			game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg)
+			game.start_custom(doc.items,doc.extent,doc.theme,false,doc.floating,doc.bg,title)
 		elif Maps.encode(items,extent,scenery,floating,bg)!=saved:
 			confirm("打开地图会替换当前未保存的修改，继续吗？",restore.bind(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg","")))
 		else: restore(doc.items,title,doc.extent,doc.theme,doc.floating,doc.get("bg",""))
 	list.item_activated.connect(func(_i): use_map.call())
+	if in_browser:
+		panel.color = game.ui.PAPER
+		modal.color = panel.color
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		list.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		list.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+		list.size.y = 426
+		for state in ["selected","selected_focus","hovered_selected","hovered_selected_focus"]:
+			list.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		for state in ["font_selected_color","font_hovered_selected_color"]:
+			list.add_theme_color_override(state,Color("b26b21"))
+		if list.item_count: list.select(0)
+		note.position.y = 564
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		browser_actions = [button(panel,"开始游戏",350,650,340,use_map),
+			button(panel,"地图文件夹",350,720,340,func(): OS.shell_open(ProjectSettings.globalize_path(folder))),
+			button(panel,"返回",350,790,340,cancel)]
+		for entry in browser_actions: game.ui.plain(entry)
+		browser_actions[0].disabled = list.item_count==0
+		list.grab_focus()
+		return
 	button(panel,"返回",58,708,200,cancel)
 	button(panel,"模板文件夹" if templates else "地图文件夹",284,708,300,func(): OS.shell_open(ProjectSettings.globalize_path(folder)))
 	button(panel,"使用模板" if templates else "开始游戏" if in_browser else "打开",610,708,372,use_map,true)
@@ -912,7 +955,7 @@ func play():
 	if not validate_map(): return
 	testing = true
 	hide()
-	game.start_custom(items.duplicate(true),extent,scenery,false,floating,bg)
+	game.start_custom(items.duplicate(true),extent,scenery,false,floating,bg,field.text.strip_edges())
 
 func set_extent(value: Vector2) -> bool:
 	if value.x<320 or value.y<240 or value.x>Maps.MAX_SIDE or value.y>Maps.MAX_SIDE: return false

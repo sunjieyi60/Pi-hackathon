@@ -292,21 +292,14 @@ func browse(page := 0):
 		var last := "尚未通关" if row.stats.clears<=0 else "上次通关 %s · 失败 %d 次　最快 %s"%[duration(row.last.time),row.last.deaths,duration(row.best)]
 		ui.note(last,790,26)
 		ui.add_button("通关记录",history.bind(page,0),60)
-		ui.buttons[-1].position.x = 1510
-		ui.buttons[-1].size = Vector2(300,70)
-		ui.buttons[-1].add_theme_font_size_override("font_size",30)
-		if key==id and not run.is_empty() and not finished: ui.note("这次同行　%s · 失败 %d 次"%[duration(run.time),run.deaths],835,25)
+		if key==id and not run.is_empty() and not finished: ui.note("这次同行　%s · 失败 %d 次"%[duration(run.time),run.deaths],824,23)
 	else:
-		ui.note("累计本机实际游玩；暂停、漫画、菜单不计时。旧版与自制地图也计入总计。",805,24)
+		ui.note("累计本机实际游玩；暂停、菜单不计时。自制地图也计入总计。",805,24)
 		ui.add_button("整局纪念",journey_history.bind(0),60)
-		ui.buttons[-1].position.x = 1510
-		ui.buttons[-1].size = Vector2(300,70)
-		ui.buttons[-1].add_theme_font_size_override("font_size",30)
-	ui.add_button("上一页",browse.bind(wrapi(page-1,0,9)),930)
-	ui.buttons[-1].position.x = 250
+	ui.add_button("上一页",browse.bind(wrapi(page-1,0,game.Campaign.COUNT+1)),930)
 	ui.add_button("返回",game.pause_game if paused else game.title,930)
-	ui.add_button("下一页",browse.bind(wrapi(page+1,0,9)),930)
-	ui.buttons[-1].position.x = 1260
+	ui.add_button("下一页",browse.bind(wrapi(page+1,0,game.Campaign.COUNT+1)),930)
+	ui.column(0,855,54,28)
 
 func history(chapter: int,offset := 0):
 	var paused: bool = game.mode==game.Mode.PAUSE
@@ -325,11 +318,10 @@ func history(chapter: int,offset := 0):
 			var line = ui.note("「 "+str(entry.memory.get("quote",""))+" 」",330+j*118,20)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ui.add_button("较新记录",history.bind(chapter,maxi(0,offset-5)),930)
-	ui.buttons[-1].position.x = 250
 	ui.buttons[-1].disabled = offset==0
 	ui.add_button("返回足迹",browse.bind(chapter),930)
 	ui.add_button("更早记录",history.bind(chapter,offset+5),930)
-	ui.buttons[-1].position.x = 1260
+	ui.column(ui.buttons.size()-3,875,62,30)
 	ui.buttons[-1].disabled = offset+5>=entries.size()
 
 func journey_history(offset := 0):
@@ -338,7 +330,7 @@ func journey_history(offset := 0):
 	var ui = game.ui
 	ui.menu([],[],paused)
 	ui.note("整局纪念 · 我们一起走过",70,42)
-	if journeys.is_empty(): ui.note("完整通关八关后，你们的故事会留在这里。",430,30)
+	if journeys.is_empty(): ui.note("完整通关六关后，你们的故事会留在这里。",430,30)
 	for j in mini(3,maxi(0,journeys.size()-offset)):
 		var entry: Dictionary = journeys[journeys.size()-1-offset-j]
 		var memory: Dictionary = entry.memory
@@ -349,9 +341,8 @@ func journey_history(offset := 0):
 		quote.size = Vector2(1500,100)
 		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui.add_button("较新纪念",journey_history.bind(maxi(0,offset-3)),930)
-	ui.buttons[-1].position.x = 250
 	ui.buttons[-1].disabled = offset==0
 	ui.add_button("返回足迹",browse.bind(0),930)
 	ui.add_button("更早纪念",journey_history.bind(offset+3),930)
-	ui.buttons[-1].position.x = 1260
+	ui.column(ui.buttons.size()-3,875,62,30)
 	ui.buttons[-1].disabled = offset+3>=journeys.size()

@@ -47,8 +47,14 @@ func run():
 	check(a.unlocked.has("spikes"),"both players across checkpoint deaths")
 	a.reset(false)
 	check(a.pricked==0,"restart clears spike participation")
+	check(a.visible_ids(6,game.chapter_data(6))==["clear_6"],"no unavailable objectives in chapter six")
+	a.award("gems_6",false)
+	check(a.visible_ids(6,game.chapter_data(6)).has("gems_6"),"historical award preserved")
 	for n in range(1,9):
 		a.browse(n)
 		check(game.ui.buttons.size()==3,"album navigation %d"%n)
 	game.title()
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	quit(failures)

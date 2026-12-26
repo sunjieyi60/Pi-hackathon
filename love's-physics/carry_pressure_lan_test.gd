@@ -43,7 +43,6 @@ func run():
 	game = current_scene
 	game.lan_port = 24623
 	game.prefs.flags.select = true
-	game.album.path = ""
 	if host:
 		game.lan.host()
 		await wait_for(func(): return game.mode==game.Mode.SELECT,"joined")
@@ -74,6 +73,7 @@ func run():
 		game.load_level(0)
 		await wait_for(func(): return game.cargo.objects[0].holder==0,"second host pickup")
 		await wait_for(func(): return game.cargo.objects[0].holder==-1 and game.cargo.objects[0].body.velocity.x>650,"host sees directionless throw")
+		await wait_for(func(): return game.cargo.objects[0].body.position.x>540,"authoritative crate clears head")
 		await wait_for(func(): return game.mode==game.Mode.LOBBY,"guest completed")
 	else:
 		game.lan.join("127.0.0.1")
@@ -89,7 +89,8 @@ func run():
 		await pickup()
 		await tap(KEY_PERIOD)
 		await wait_for(func(): return game.cargo.objects[0].holder==-1 and game.cargo.objects[0].body.velocity.x>650,"guest throws facing without direction")
-		await frames(12)
+		await wait_for(func(): return game.cargo.objects[0].body.position.x>540,"guest crate clears head")
+		await frames(6)
 		game.title()
 		await frames(10)
 	game.soundtrack.shutdown()

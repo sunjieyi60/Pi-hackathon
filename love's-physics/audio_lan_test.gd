@@ -30,7 +30,6 @@ func run():
 	game = current_scene
 	game.lan_port = 24619
 	game.prefs.flags.select = true
-	game.album.path = ""
 	if host:
 		game.lan.host()
 		await wait_for(func(): return game.mode==game.Mode.SELECT,"joined")

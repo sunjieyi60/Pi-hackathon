@@ -10,6 +10,10 @@ static var atlas: Texture2D
 static var muted_shader: Shader
 
 static func index(id: String) -> int:
+	const SLOTS := {"ledge":24,"duo_lock":26,"hanging":27,"three_pins":28,"reel":29,
+		"near_far":30,"crumble":34,"bridge":31,"amplified":32,"carry_pair":33,
+		"throw_pair":35,"mobile_pad":13,"clean_six":21}
+	if SLOTS.has(id): return SLOTS[id]
 	for prefix in ["clear_","gems_","perfect_"]:
 		if id.begins_with(prefix):
 			var n := int(id.trim_prefix(prefix))

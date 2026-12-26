@@ -27,35 +27,35 @@ func run():
 	change_scene_to_file("res://main.tscn")
 	await frames(5)
 	game = current_scene
-	game.prefs.path = "/tmp/physics-full-campaign-prefs.cfg"
-	for n in range(1,9):
+	game.prefs.path = "res://.godot/physics-full-campaign-prefs.cfg"
+	for n in range(1,7):
 		game.load_chapter(n)
 		if n==2:
 			game.stats.tick(73)
 			game.stats.event("locks",0)
 			game.stats.death(1)
-			game.achievements.award("steady")
+			game.achievements.award("duo_lock")
 			game.load_level(0)
 		if n==3:
 			game.stats.tick(27)
 			game.stats.event("hooks",1)
-		if n==8:
-			check(not game.settlement.is_final(1),"entering chapter eight alone is not completion")
+		if n==6:
+			check(not game.settlement.is_final(1),"entering chapter six alone is not completion")
 			game.stats.tick(20)
 			game.stats.event("waves",0)
 			game.stats.event("waves",1)
 		game.transition(1)
 		await frames(40)
-		if n<8:
+		if n<6:
 			check(game.mode==game.Mode.PLAY and game.chapter==n+1,"chapter %d flows without summary"%n)
 			check(game.stats.journeys.is_empty(),"no early archive after chapter %d"%n)
-	check(game.mode==game.Mode.RESULT and game.settlement.completed_chapters==255,"all eight actual clears open summary")
+	check(game.mode==game.Mode.RESULT and game.settlement.completed_chapters==63,"all six actual clears open summary")
 	var record: Dictionary = game.settlement.snapshot.duplicate(true)
-	check(record.stages.size()==8 and record.chapter_mask==255,"summary contains eight completed main chapters")
+	check(record.stages.size()==6 and record.chapter_mask==63,"summary contains six completed main chapters")
 	check(record.facts.time>=120 and record.facts.deaths==1 and record.facts.hooks==1,"full campaign effort aggregates across retries")
 	check(record.quote.contains("重新出发了 1 次") and record.quote.contains("双向奔赴"),"message uses full campaign facts")
-	check(record.awards.size()==36 and record.awards.any(func(a): return a.id=="steady" and a.earned and a.fresh),"all chapter awards and earlier unlocks retained")
-	check(record.awards.any(func(a): return a.id=="spikes" and a.hidden and a.title=="？？？"),"secret remains concealed")
+	check(record.awards.size()==30 and record.awards.any(func(a): return a.id=="duo_lock" and a.earned and a.fresh),"applicable chapter awards and earlier unlocks retained")
+	check(record.awards.any(func(a): return a.id=="mobile_pad" and a.hidden and a.title=="？？？"),"secret remains concealed")
 	var t: float = game.stats.total.time
 	await frames(120)
 	check(game.mode==game.Mode.RESULT and game.stats.total.time==t,"reading summary does not count time")
@@ -64,31 +64,33 @@ func run():
 	game.settlement.show_page(0)
 	game.settlement.capture(1)
 	check(game.stats.journeys.size()==1,"pagination and duplicate capture cannot duplicate summary")
-	game.stats.path = "/tmp/physics-full-campaign-stats.cfg"
+	game.stats.path = "res://.godot/physics-full-campaign-stats.cfg"
+	game.stats.test_mode = false
+	game.stats.dirty = true
 	game.stats.save()
 	game.stats.load_local()
 	check(game.stats.journeys.size()==1 and same(game.stats.journeys[0].memory,record),"complete summary survives disk round trip")
 	game.settlement.proceed()
 	game.settlement.proceed()
-	check(game.mode==game.Mode.CHOICE and game.settlement.completed_chapters==0,"ending continues once and clears campaign completion")
+	check(game.mode==game.Mode.TITLE and game.settlement.completed_chapters==0,"ending continues once and clears campaign completion")
 	game.title()
-	game.load_chapter(8)
+	game.load_chapter(6)
 	game.transition(1)
 	await frames(40)
-	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"chapter eight selected alone never opens summary")
+	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"chapter six selected alone never opens summary")
 	game.title()
-	for n in range(4,9):
+	for n in range(4,7):
 		game.load_chapter(n)
 		game.transition(1)
 		await frames(40)
 	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"middle-to-end play does not count as full campaign")
 	game.title()
-	for n in 8:
+	for n in 6:
 		game.load_chapter(1)
 		game.transition(1)
 		game.advance_after_clear(1)
-	check(game.settlement.completed_chapters==1,"eight repeated clears are only one distinct chapter")
-	game.load_chapter(8)
+	check(game.settlement.completed_chapters==1,"six repeated clears are only one distinct chapter")
+	game.load_chapter(6)
 	game.transition(1)
 	await frames(40)
 	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"duplicate chapters cannot replace missing chapters")
@@ -98,7 +100,7 @@ func run():
 		game.transition(1)
 		game.advance_after_clear(1)
 	game.title()
-	for n in range(5,9):
+	for n in range(5,7):
 		game.load_chapter(n)
 		game.transition(1)
 		await frames(40)
@@ -119,7 +121,7 @@ func run():
 	await frames(40)
 	check(game.mode!=game.Mode.RESULT and game.stats.journeys.size()==1,"custom map completion never opens campaign summary")
 	game.title()
-	game.load_chapter(8)
+	game.load_chapter(6)
 	game.settlement.capture(1)
 	game.settlement.open()
 	check(game.mode==game.Mode.PLAY and game.settlement.snapshot.is_empty(),"direct partial capture and open are guarded")
@@ -128,4 +130,7 @@ func run():
 	check(game.ui.buttons.size()==3,"full campaign memories remain accessible")
 	game.title()
 	print("Results: ",failures," failed")
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	quit(1 if failures>0 else 0)

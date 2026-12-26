@@ -140,7 +140,7 @@ func run():
 	game.chapter = 5
 	await frames(2)
 	check(sound.track=="adventure","later chapters use adventure music")
-	game.chapter = 8
+	game.chapter = 6
 	await frames(2)
 	check(sound.track=="title","final chapter returns to love theme")
 	# Reset to a map with collectibles, boards and movable objects.

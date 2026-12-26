@@ -1,6 +1,6 @@
 extends SceneTree
-const READY := "/tmp/physics-settlement-guest-ready.flag"
-const DONE := "/tmp/physics-settlement-guest-done.flag"
+const READY := "res://.godot/physics-settlement-guest-ready.flag"
+const DONE := "res://.godot/physics-settlement-guest-done.flag"
 var game
 var host := false
 var failures := 0
@@ -28,6 +28,7 @@ func run():
 	await frames(5)
 	game = current_scene
 	game.lan_port = 24584
+	game.prefs.path = "res://.godot/end_%s.cfg"%str(host)
 	game.prefs.flags.select = true
 	game.set_physics_process(false)
 	if host:
@@ -35,23 +36,23 @@ func run():
 			if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 		game.lan.host()
 		check(await wait_for(func(): return game.mode==game.Mode.SELECT),"guest joined")
-		for n in range(1,9):
+		for n in range(1,7):
 			game.load_chapter(n)
 			check(await wait_for(func(): return not game.lan.loading),"chapter %d ready"%n)
 			if n==2:
 				game.stats.tick(74)
 				game.stats.event("locks",0)
 				game.stats.death(3)
-				game.achievements.award("steady")
+				game.achievements.award("duo_lock")
 				game.load_level(0)
 				check(await wait_for(func(): return not game.lan.loading),"retry ready")
 			if n==3: game.stats.tick(26)
-			if n==8:
+			if n==6:
 				game.stats.event("waves",0)
 				game.stats.event("waves",1)
 			game.transition(1)
-			if n<8:
-				check(game.settlement.snapshot.is_empty(),"no summary before all eight clears")
+			if n<6:
+				check(game.settlement.snapshot.is_empty(),"no summary before all six clears")
 				game.advance_after_clear(1)
 				check(await wait_for(func(): return not game.lan.loading),"next chapter ready")
 		game.settlement.open()
@@ -59,18 +60,20 @@ func run():
 		check(await wait_for(func(): return FileAccess.file_exists(READY)),"guest received result")
 		check(FileAccess.get_file_as_string(READY)=="passed","guest result matches authoritative facts")
 		game.settlement.proceed()
-		check(await wait_for(func(): return game.mode==game.Mode.CHOICE),"host proceeds to keepsake")
+		check(await wait_for(func(): return game.mode==game.Mode.SELECT),"host returns to map selection")
 		check(await wait_for(func(): return FileAccess.file_exists(DONE)),"guest continued")
 		check(FileAccess.get_file_as_string(DONE)=="passed","guest continuation and archive verified")
+		game.soundtrack.shutdown()
+		OS.delay_msec(200)
 		quit(failures)
 	else:
 		game.lan.join("127.0.0.1")
 		check(await wait_for(func(): return game.mode==game.Mode.RESULT),"guest shows result page")
 		var memory: Dictionary = game.settlement.snapshot.duplicate(true)
-		check(memory.chapter_mask==255 and memory.stages.size()==8,"guest summary requires all eight chapters")
+		check(memory.chapter_mask==63 and memory.stages.size()==6,"guest summary requires all six chapters")
 		check(memory.facts.time==100 and memory.facts.deaths==1,"host time and shared deaths match")
 		check(memory.quote.contains("双向奔赴") and memory.quote.contains("重新出发了 1 次"),"same fact-based message")
-		check(memory.awards.any(func(a): return a.id=="steady" and a.earned),"earned achievements synchronized")
+		check(memory.awards.any(func(a): return a.id=="duo_lock" and a.earned),"earned achievements synchronized")
 		check(game.ui.buttons[-2].disabled,"guest continuation button disabled")
 		game.settlement.proceed()
 		check(game.mode==game.Mode.RESULT,"guest cannot advance authority")
@@ -82,8 +85,10 @@ func run():
 		await frames(6)
 		check(game.stats.total.time==100 and game.stats.journeys.size()==1,"reading and duplicate reveal do not alter totals")
 		mark(READY)
-		check(await wait_for(func(): return game.mode==game.Mode.CHOICE),"guest follows host into keepsake")
+		check(await wait_for(func(): return game.mode==game.Mode.LOBBY),"guest waits for next map")
 		check(game.stats.journeys[0].memory==memory,"guest archive preserves full message and awards")
 		mark(DONE)
 		await frames(8)
+		game.soundtrack.shutdown()
+		OS.delay_msec(200)
 		quit(failures)

@@ -51,6 +51,7 @@ func run():
 	await frames(4)
 	game = current_scene
 	ed = game.editor
+	game.title()
 	await click(find_button(game.ui,"地图编辑器"))
 	await click(ed.palette.cells[1])
 	await draw_item(1,Vector2(200,400),Vector2(800,500))
@@ -97,10 +98,12 @@ func run():
 	game.pause_game()
 	await click(find_button(game.ui,"返回编辑器"))
 	ed.exit_editor()
-	game.legacy_select()
+	game.editor.browse()
 	await frames(4)
 	await shot("choose")
-	await click(find_button(game.ui,"风信山谷"))
+	var archive_list: ItemList = ed.modal.find_children("*","ItemList",true,false)[0]
+	archive_list.select(archive_list.item_count-11+2)
+	archive_list.item_activated.emit(archive_list.item_count-11+2)
 	await frames(42)
 	check(game.soundtrack.track=="gentle" and game.soundtrack.players[game.soundtrack.active].playing,"music")
 	await shot("valley")
@@ -136,7 +139,7 @@ func run():
 	await walk(0,10480)
 	await walk(1,10330)
 	await frames(50)
-	check(game.mode==game.Mode.SELECT and game.soundtrack.track=="title","complete valley")
+	check(game.mode==game.Mode.EDITOR and ed.in_browser and game.soundtrack.track=="title","complete valley")
 	# Allow the audio mixer to retire the last effect before an accelerated test exits.
 	await create_timer(0.25,true,false,true).timeout
 	if DisplayServer.get_name()=="headless": OS.delay_msec(160)

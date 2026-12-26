@@ -27,59 +27,68 @@ func run():
 	game.prefs.path = "res://.godot/campaign_check.cfg"
 	check(not game.prefs.flags.select,"default locked")
 	game.select_level()
-	check(game.chapter==1 and game.mode==game.Mode.OPENING,"first opening")
+	check(game.chapter==1 and game.mode==game.Mode.PLAY and game.actors[0].visible,"immediate first chapter")
 	game.title()
 	game.prefs.flags.select = true
 	game.select_level()
 	await frames(4)
 	await shot("chapters")
-	check(game.ui.buttons.size()==10,"chapter picker")
-	game.ui.buttons[8].pressed.emit()
-	check(game.ui.buttons.size()==10,"legacy picker")
+	check(game.ui.buttons.size()==7 and game.ui.buttons.back().text=="自制地图","six chapters plus custom maps")
+	game.ui.buttons[6].pressed.emit()
+	check(game.editor.in_browser and game.editor.visible,"custom picker")
+	game.editor.cancel()
 	game.title()
-	for n in range(1,9):
+	for n in range(1,7):
 		game.load_chapter(n)
 		await frames(34)
 		await shot("chapter"+str(n))
 		var data: Dictionary = game.data
 		var flags = data.zones.filter(func(z): return z.kind=="checkpoint")
-		check(data.extent==Vector2(7000,2000) and data.gems.size() in [1,2,3] and flags.size()==2,"size and extras "+str(n))
-		var valid := Maps.check(data.items)
+		check(data.extent==Vector2(7000,2000) and data.gems.size()==[1,3,3,2,2,0,2,3][n-1] and flags.size()==[1,2,2,2,1,0,2,2][n-1],"size and extras "+str(n))
+		var valid := Maps.check(data.items,data.floating)
 		check(valid=="","map "+str(n)+" "+valid)
-		var p := Vector2(flags[0].x,flags[0].y)
-		game.actors[0].position = p
-		await frames(3)
-		check(game.checkpoint==Vector2.ZERO,"single")
-		game.actors[0].position = p+Vector2(-130,0)
-		game.actors[1].position = p
-		await frames(3)
-		check(game.checkpoint==p,"both")
+		if n<=6:
+			var source = Maps.decode(game.Campaign.Authored.SOURCES[n-1])
+			check(game.custom.items==source.items and game.custom.bg==source.bg and game.custom.theme==source.theme and not game.custom.has("local_edit"),"builtin authored "+str(n))
+		var p: Vector2 = data.spawn[1]
+		if not flags.is_empty():
+			p = Vector2(flags[0].x,flags[0].y)
+			game.actors[0].position = p
+			await frames(3)
+			check(game.checkpoint==Vector2.ZERO,"single")
+			game.actors[0].position = p+Vector2(-130,0)
+			game.actors[1].position = p
+			await frames(3)
+			check(game.checkpoint==p,"both")
 		for j in data.gems.size():
 			game.actors[0].position = data.gems[j]+Vector2(0,42)
 			game.actors[0].velocity = Vector2.ZERO
 			await frames(2)
 			check(game.crystals==(2<<j)-1 and game.counter_time>0,"reward")
 		game.actors[0].position.y=2110
-		await frames(45)
-		check(game.crystals>0 and game.actors[1].position.distance_to(p)<55,"respawn")
+		await frames(ceili((game.fade_seconds+0.55)*Engine.physics_ticks_per_second)+5)
+		check(game.crystals==(1<<data.gems.size())-1 and game.actors[1].position.distance_to(p)<55,"respawn")
 		game.pause_game()
 		await frames(2)
 		if n==1: await shot("heart_pause")
 		game.retry_now()
 		check(game.crystals==0 and game.checkpoint==Vector2.ZERO,"retry")
-		for i in 2: game.actors[i].position = data.goal+Vector2(40-80*i,0)
+		for i in 2: game.actors[i].position = data.goals[i] if data.has("goals") else data.goal+Vector2(40-80*i,0)
 		await frames(48)
-		if n==8:
+		if n==6:
 			check(game.mode==game.Mode.RESULT,"whole-round settlement")
 			game.settlement.proceed()
-		check((n<8 and game.chapter==n+1) or (n==8 and game.mode==game.Mode.CHOICE),"finish "+str(n))
+		check((n<6 and game.chapter==n+1) or (n==6 and game.mode==game.Mode.TITLE),"finish "+str(n))
 	check(game.prefs.cleared and game.prefs.flags.select,"unlock")
 	game.prefs.flags.select=false
 	game.prefs.load_local()
 	check(game.prefs.flags.select,"persistent")
 	game.title()
-	for gap in [[3,1120,560,1380],[3,2630,640,1380],[3,5860,680,1160],[4,5650,620,805],[5,2550,610,1100],[6,6140,610,810],[7,5960,660,865],[8,5370,670,850]]:
+	for gap in [[3,1120,560,1380],[7,5960,660,865],[8,5370,670,850]]:
 		await swing_test(gap)
+	game.soundtrack.shutdown()
+	await process_frame
+	OS.delay_msec(180)
 	print("FAILURES ",failed)
 	quit(failed)
 
