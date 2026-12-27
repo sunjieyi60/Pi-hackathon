@@ -20,6 +20,9 @@ var message: Label
 var pages := []
 var tabs := []
 var menu_actions := []
+var reset_buttons := []
+var reset_dialog: ConfirmationDialog
+var reset_kind := ""
 var block_tick := false
 @onready var game = get_parent().get_parent()
 
@@ -131,6 +134,9 @@ func build():
 		ui.label(pages[1],FLAGS[id],436,y+10,490,30)
 		buttons[id] = ui.button(pages[1],"",1230,y,244,toggle.bind(id))
 		y += 86
+	for kind in ["统计","成就"]:
+		var b = ui.button(pages[1],"重置"+kind,436+reset_buttons.size()*400,730,350,confirm_records_reset.bind(kind))
+		reset_buttons.append(b)
 	ui.label(pages[2],"音量设置",436,206,1100,34)
 	var audio_names := {"Master":"主音量","SFX":"音效音量","UI":"界面音量","Music":"音乐音量"}
 	var row := 0
@@ -164,9 +170,12 @@ func _draw():
 		preload("res://title_art.gd").star(self,Vector2(388,y),12,Color("c99846"))
 
 func entries() -> Array:
-	return (tabs+menu_actions+buttons.values()).filter(func(b):return b.is_visible_in_tree())
+	return (tabs+menu_actions+buttons.values()+reset_buttons).filter(func(b):return b.is_visible_in_tree())
 
 func refresh():
+	for b in reset_buttons:
+		b.disabled=game.mode!=game.Mode.TITLE or game.lan.active()
+		b.tooltip_text="请在未联机的首页重置" if b.disabled else ""
 	for bus in audio_sliders:
 		audio_sliders[bus].set_value_no_signal(audio_draft[bus])
 		audio_labels[bus].text = "静音" if audio_draft[bus]<=0 else "%d %%"%roundi(audio_draft[bus]*100)
@@ -195,6 +204,7 @@ func listen(id: String):
 	refresh()
 
 func handle(event: InputEventKey):
+	if is_instance_valid(reset_dialog) and reset_dialog.visible: return
 	if not event.pressed or event.echo: return
 	var code := event.physical_keycode if event.physical_keycode else event.keycode
 	if capture=="":
@@ -251,3 +261,23 @@ func preview_volume(value: float,bus: String):
 	audio_draft[bus] = value
 	game.audio.apply(audio_draft)
 	audio_labels[bus].text = "静音" if value<=0 else "%d %%"%roundi(value*100)
+
+func confirm_records_reset(kind: String):
+	if game.mode!=game.Mode.TITLE or game.lan.active(): return
+	capture=""
+	reset_kind=kind
+	if not is_instance_valid(reset_dialog):
+		reset_dialog=ConfirmationDialog.new()
+		reset_dialog.get_label().add_theme_font_override("font",game.ui.font)
+		reset_dialog.get_label().add_theme_font_size_override("font_size",24)
+		reset_dialog.get_ok_button().text="确认重置"
+		reset_dialog.get_cancel_button().text="取消"
+		reset_dialog.confirmed.connect(reset_records_confirmed)
+		add_child(reset_dialog)
+	reset_dialog.title="重置"+kind
+	reset_dialog.dialog_text="清除本机全部游玩统计、逐关记录和整局纪念？\n成就保留。此操作无法撤销。" if kind=="统计" else "清除本机全部已解锁成就？\n游玩统计保留。此操作无法撤销。"
+	reset_dialog.popup_centered(Vector2i(780,250))
+
+func reset_records_confirmed():
+	var ok: bool = game.stats.clear_local_records() if reset_kind=="统计" else game.achievements.clear_local_records()
+	message.text="已重置"+reset_kind+"。" if ok else "重置失败，请回到未联机的首页重试，并检查存档目录。"

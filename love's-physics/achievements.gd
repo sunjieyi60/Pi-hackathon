@@ -352,3 +352,20 @@ func register_extra_awards():
 		if definitions[id].chapter<=game.Campaign.COUNT and id in ["ledge","duo_lock","hanging","three_pins","reel","near_far","crumble","bridge","amplified","carry_pair","throw_pair","mobile_pad","clean_six"]:
 			enabled[id]=true
 			definitions[id].merge({"flavor":definitions[id].description,"priority":2,"icon":id})
+
+func clear_local_records() -> bool:
+	if game.mode!=game.Mode.TITLE or game.lan.active(): return false
+	var cfg := ConfigFile.new()
+	if cfg.save(path+".tmp")!=OK: return false
+	if DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
+	unlocked.clear()
+	collected.clear()
+	fresh.clear()
+	reset(false)
+	popup.shown.clear()
+	popup.primary=""
+	popup.remaining=0
+	popup.card.hide()
+	game.settlement.earned.clear()
+	game.settlement.firsts.clear()
+	return true

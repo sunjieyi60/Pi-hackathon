@@ -31,30 +31,31 @@ func _ready():
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(card)
-	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	card.offset_left = 40
-	card.offset_right = 720
-	card.offset_top = -160
+	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	card.offset_left = 300
+	card.offset_right = -300
+	card.offset_top = -140
 	card.offset_bottom = -40
 	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("fffdf6ee")
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(18)
-	card.add_theme_stylebox_override("panel",style)
+	card.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",22)
+	row.add_theme_constant_override("separation",10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(row)
 	row.add_child(speaker)
 	row.add_child(words)
 	for label in [speaker,words]:
 		label.add_theme_font_override("font",game.ui.font)
-		label.add_theme_font_size_override("font_size",28)
+		label.add_theme_font_size_override("font_size",30)
+		label.add_theme_color_override("font_outline_color",Color("232938"))
+		label.add_theme_constant_override("outline_size",5)
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	speaker.custom_minimum_size.x = 78
-	words.custom_minimum_size.x = 520
+	speaker.custom_minimum_size.x = 0
+	words.custom_minimum_size.x = 0
+	words.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.add_theme_color_override("font_color",Color("393e4b"))
+	words.add_theme_color_override("font_color",Color("faf9f6"))
 	for node in root.find_children("*","Control",true,false): node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.hide()
 
@@ -167,17 +168,14 @@ func start(script: Array,pace := 2.4,id := ""):
 	lines = script.duplicate(true)
 	line_index = 0
 	elapsed = 0
-	var average := 0.0
-	for a in game.actors: average += (game.get_canvas_transform()*a.position).x/2
-	card.offset_left = 1200 if average<960 else 40
-	card.offset_right = card.offset_left+680
 	render_line()
 
 func render_line():
 	var who: int = lines[line_index].speaker
 	speaker.text = "旁白" if who==4 else "小蓝" if who==0 else "小粉"
-	speaker.add_theme_color_override("font_color",Color("687362") if who==4 else game.BLUE.darkened(0.2) if who==0 else game.PINK.darkened(0.2))
+	speaker.add_theme_color_override("font_color",Color("687362") if who==4 else game.BLUE.lightened(0.25) if who==0 else game.PINK.lightened(0.25))
 	words.text = lines[line_index].text
+	words.custom_minimum_size.x = minf(1100,words.get_theme_font("font").get_string_size(words.text,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x+8)
 
 @rpc("authority","call_remote","reliable")
 func reveal(epoch: int,sequence: int,id: String,script: Array,pace: float):

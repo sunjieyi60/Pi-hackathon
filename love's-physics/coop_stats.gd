@@ -347,3 +347,32 @@ func journey_history(offset := 0):
 	ui.add_button("更早纪念",journey_history.bind(offset+3),930)
 	ui.column(ui.buttons.size()-3,875,62,30)
 	ui.buttons[-1].disabled = offset+3>=journeys.size()
+
+func clear_local_records() -> bool:
+	if game.mode!=game.Mode.TITLE or game.lan.active(): return false
+	var cfg := ConfigFile.new()
+	cfg.set_value("stats","version",2)
+	cfg.set_value("stats","total",bag())
+	cfg.set_value("stats","levels",{})
+	cfg.set_value("stats","journeys",[])
+	if cfg.save(path+".tmp")!=OK: return false
+	if DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
+	total=bag()
+	levels.clear()
+	journeys.clear()
+	key=""
+	run={}
+	finished=false
+	head_contact=[false,false]
+	reeling=[false,false]
+	network_levels.clear()
+	network_id=str(Time.get_ticks_usec())
+	network_seq=0
+	remote_id=""
+	remote_seq=-1
+	remote_levels.clear()
+	dirty=false
+	save_clock=0
+	net_clock=0
+	game.settlement.reset_journey()
+	return true
