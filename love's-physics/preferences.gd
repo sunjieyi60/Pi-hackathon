@@ -100,7 +100,7 @@ func switch_page(index: int):
 	for i in 3:
 		pages[i].visible = i==index
 		tabs[i].text = ("·  " if i==index else "")+["键位设置","游戏设置","声音设置"][i]+("  ·" if i==index else "")
-	message.text = "点击按键后按下新键。已有按键将互换，1–7 用于旧版关卡切换。" if index==0 else "通关后默认开启选关。联机时由房主选关，指示选项只影响本机。" if index==1 else "拖动滑块试听，归零静音。取消会恢复原音量，保存后下次启动仍然生效。"
+	message.text = "点击按键后按下新键。已有按键将互换，1–7 用于旧版关卡切换。" if index==0 else "通关后默认开启选关。联机时由房主选关，指示选项只影响本机。" if index==1 else ""
 	refresh()
 
 func build():
@@ -131,8 +131,8 @@ func build():
 		ui.label(pages[1],FLAGS[id],436,y+10,490,30)
 		buttons[id] = ui.button(pages[1],"",1230,y,244,toggle.bind(id))
 		y += 86
-	ui.label(pages[2],"让声音停在舒服的位置",436,206,1100,34)
-	var audio_names := {"Master":"主音量","SFX":"动作与合作","UI":"菜单与提示","Music":"背景音乐"}
+	ui.label(pages[2],"音量设置",436,206,1100,34)
+	var audio_names := {"Master":"主音量","SFX":"音效音量","UI":"界面音量","Music":"音乐音量"}
 	var row := 0
 	for bus in game.audio.DEFAULTS:
 		var y_audio := 300+row*115
@@ -150,7 +150,6 @@ func build():
 		audio_sliders[bus] = slider
 		audio_labels[bus] = ui.label(pages[2],"",1470,y_audio,200,30)
 		row += 1
-	ui.label(pages[2],"主线以动作音效为主；背景音乐保留在旧版风信山谷。",436,790,1250,24)
 	message = ui.label(self,"",435,871,1374,25)
 	menu_actions = [ui.button(self,"恢复默认",98,626,240,reset),
 		ui.button(self,"取消",98,718,240,cancel),ui.button(self,"保存设置",98,810,240,save)]
