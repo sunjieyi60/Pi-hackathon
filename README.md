@@ -66,10 +66,14 @@
 
 ## 开始游玩
 
-无需安装 Godot，直接使用 [release 发布包](love's-physics/release/) 启动：
+独立启动指南见 [运行说明](运行说明.md)。
 
-- **Windows**：打开 `release/windows/`，双击 `Love's Physics.exe`。请保留同目录的 `Love's Physics.pck`。
-- **macOS**：打开 `release/macos/Love's Physics.dmg`，将其中的应用拖入「应用程序」，再打开 `Love's Physics`。
+无需安装 Godot，从 [GitHub Releases](https://github.com/sunjieyi60/Pi-hackathon/releases/latest) 下载对应系统的游戏包：
+
+- **Windows**：[下载 Windows 游戏包（ZIP）](https://github.com/sunjieyi60/Pi-hackathon/releases/latest/download/Loves-Physics-Windows.zip)，完整解压后双击 `Love's Physics.exe`。请保留同目录的 `Love's Physics.pck`。
+- **macOS**：[下载 macOS 安装包（DMG）](https://github.com/sunjieyi60/Pi-hackathon/releases/latest/download/Loves-Physics-macOS.dmg)，将其中的应用拖入「应用程序」，再打开 `Love's Physics`。
+
+请选择上述游戏附件；Release 中自动生成的 Source code 压缩包仅包含源码。
 
 1. 按自己的系统启动对应发布版。
 2. 首页选择「开始」。可在「设置 → 游戏设置」开启「允许选关」。
